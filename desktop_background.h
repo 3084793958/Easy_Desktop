@@ -1,21 +1,32 @@
 #ifndef DESKTOP_BACKGROUND_H
 #define DESKTOP_BACKGROUND_H
-#include <QtWidgets>
-#include <QMediaPlayer>
-#include <QGraphicsVideoItem>
-#include <QMediaObject>
+
+#include <iostream>
+#include <fstream>
 #include "keyscan.h"
 #include "interfaces/wallpaper/wallpaper_plugin.h"
-class Path_List : public QList<Path_Info>
+#include <QSettings>
+#include <QApplication>
+#include <QDesktopWidget>
+#include <QLabel>
+#include <QGraphicsView>
+#include <QMovie>
+#include <QTimer>
+#include <QPluginLoader>
+#include <QBuffer>
+
+class Path_List : public QList<Ext_Path_Info_V_0_0_1>
 {
 public:
     void Sort();
 };
+
 class Desktop_Background : public QWidget
 {
     Q_OBJECT
 public:
     explicit Desktop_Background(QWidget *parent = nullptr);
+    ~Desktop_Background();
     void set_Desktop_Size(int d_width, int d_height);
     void Update_Widget();
     void Pause();
@@ -27,6 +38,8 @@ public:
     void Set_Position(int value);
     void Set_Volume(int value);
     void Set_Speed(int value);
+    void Set_Pitch(int value);
+    void Set_Position_qint64(qint64 value);
     void save(QSettings *settings);
     void load(QSettings *settings);
     void geometry_change();
@@ -34,6 +47,7 @@ public:
     void plugin_settings_event();
 signals:
     void send_position(int value, QString text);
+    void set_dialog_using_qint64(qint64 position, qint64 duration);
 public:
     Path_List path_list;
     int Path_List_Index = 0;
@@ -51,12 +65,24 @@ private:
     static bool Contains_Ext_Plugin(QString Ext_name, QString plugin_controller_name);
     bool is_Ext_plugin();
 public:
-    QColor *theme_color = nullptr;
-    QColor *theme_background_color = nullptr;
-    QColor *theme_text_color = nullptr;
-    QColor *select_text_color = nullptr;
-    QColor *disabled_text_color = nullptr;
-    QString *checked_icon_path = nullptr;
+    QColor  *theme_color                    = nullptr;
+    QColor  *theme_background_color         = nullptr;
+    QColor  *theme_text_color               = nullptr;
+    QColor  *select_text_color              = nullptr;
+    QColor  *disabled_text_color            = nullptr;
+    QString *checked_icon_path              = nullptr;
+    QString *checked_and_selected_icon_path = nullptr;
+    int     *radius                         = nullptr;
+    int     *icon_size                      = nullptr;
+    QColor  *separator_color                = nullptr;
+    int     *min_width                      = nullptr;
+    int     *on_blurring_type               = nullptr;
+    QFont   *text_font                      = nullptr;
+    QColor  *menu_outline_color             = nullptr;
+    int     *menu_outline_width             = nullptr;
+    int     *blur_radius                    = nullptr;
+    QColor  *highlight_color                = nullptr;
+
     void style_update();
 public:
     int volume;
@@ -77,12 +103,23 @@ private:
     QMovie *image_movie = new QMovie;
     QGraphicsScene *scene = new QGraphicsScene(this);
     QGraphicsView *graphicsView = new QGraphicsView(scene, this);
-    QMediaPlayer *media_player = new QMediaPlayer(this);
-    QGraphicsVideoItem *video_item = new QGraphicsVideoItem;
+    void *media_player = nullptr;
+    void *video_item = nullptr;
     QTimer *holding_pos_timer = new QTimer(this);
     int holding_time = 0;
-    int holding_value = 0;
+    qint64 holding_value = 0;
     int holding_max_time = 10;
     QSize save_final_size = QSize(0, 0);
+
+    QSizeF saving_videoSize = QSizeF(-1, -1);
+
+    int m_networkRequestId = 0;
+    QByteArray m_remoteImageData;
+    bool m_remoteImageReady = false;
+    QBuffer *m_remoteImageBuffer = nullptr;
+private:
+    P_Sender *loader_seek_sender = new P_Sender(this, true, false);
+    P_Sender *loader_recive_sender = new P_Sender(this, false, true);
 };
+
 #endif // DESKTOP_BACKGROUND_H

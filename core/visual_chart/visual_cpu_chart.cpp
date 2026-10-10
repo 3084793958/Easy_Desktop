@@ -5,8 +5,14 @@
 #include <unistd.h>
 #include <stdint.h>
 #include <errno.h>
-Visual_CPU_Chart::Visual_CPU_Chart(QWidget *parent)
-    :Visual_Basic_Chart(parent)//不要相信QT的预编译
+#include "core/dialog/single_int_dialog.h"
+#include "core/dialog/double_font_dialog.h"
+#include <QContextMenuEvent>
+#include <QColorDialog>
+#include <math.h>
+#include "core/tools/my_linux_libs.h"
+Visual_CPU_Chart::Visual_CPU_Chart(QWidget *parent, bool old_style)
+    :Visual_Basic_Chart(parent, old_style)//不要相信QT的预编译
 {
     this->background_color = QColor(255,255,255,50);
     Update_Background();
@@ -20,7 +26,14 @@ Visual_CPU_Chart::Visual_CPU_Chart(QWidget *parent)
     menu->addSeparator();
     menu->addAction(set_text_font);
     menu->addAction(set_line_color);
+    menu->addSeparator();
+    menu->addAction(visual_chart_set);
+    menu->addSeparator();
     basic_context(menu);
+
+    axisX->setLabelsFont(font);
+    axisY->setLabelsFont(font);
+
     updateTimer->setInterval(update_time);
     connect(updateTimer, &QTimer::timeout, this, &Visual_CPU_Chart::timeout_slot);
     show();
@@ -30,7 +43,7 @@ Visual_CPU_Chart::Visual_CPU_Chart(QWidget *parent)
 void Visual_CPU_Chart::timeout_slot()
 {
     updateTimer->setInterval(update_time);
-    get_cpu_data();
+    My_Linux_Libs::get_cpu_data(each_cpu_data, last_data, new_data);
     int delta_num = send_cpu_data_list.count() - static_cast<int>(each_cpu_data.size());
     if (delta_num < 0)
     {
@@ -140,6 +153,11 @@ void Visual_CPU_Chart::timeout_slot()
 }
 Visual_CPU_Chart::~Visual_CPU_Chart()
 {
+    if (updateTimer)
+    {
+        disconnect(updateTimer, &QTimer::timeout, this, nullptr);
+        updateTimer->stop();
+    }
     if (visual_cpu_chart_list)
     {
         visual_cpu_chart_list->removeOne(this);
@@ -147,11 +165,11 @@ Visual_CPU_Chart::~Visual_CPU_Chart()
 }
 void Visual_CPU_Chart::save(QSettings *settings)
 {
-    Basic_Widget::save(settings);
-    settings->setValue("update_time", update_time);
-    settings->setValue("channel", channel);
-    settings->setValue("vector_long", vector_long);
-    settings->setValue("line_color", line_color.rgba());
+    Visual_Basic_Chart::save(settings);
+    if (update_time != 1000) settings->setValue("update_time", update_time);
+    if (channel != 0) settings->setValue("channel", channel);
+    if (vector_long != 60) settings->setValue("vector_long", vector_long);
+    if (line_color.rgba() != QColor(32, 159, 223, 255).rgba()) settings->setValue("line_color", line_color.rgba());
     settings->setValue("font", font);
 
     QVariantList rgbaList;
@@ -163,7 +181,7 @@ void Visual_CPU_Chart::save(QSettings *settings)
 }
 void Visual_CPU_Chart::load(QSettings *settings)
 {
-    Basic_Widget::load(settings);
+    Visual_Basic_Chart::load(settings);
     update_time = settings->value("update_time", 1000).toInt();
     channel = settings->value("channel", 0).toInt();
     vector_long = settings->value("vector_long", 60).toInt();
@@ -189,58 +207,6 @@ void Visual_CPU_Chart::load(QSettings *settings)
 
     timeout_slot();
 }
-void Visual_CPU_Chart::get_cpu_data()
-{
-    each_cpu_data.clear();
-    FILE *fp = fopen("/proc/stat", "r");
-    if (!fp) return;
-    char line[256];
-    while (fgets(line, sizeof(line), fp))
-    {
-        if (strncmp(line, "cpu", 3) == 0)
-        {
-            unsigned long long user;
-            unsigned long long nice;
-            unsigned long long system;
-            unsigned long long idle;
-            unsigned long long iowait;
-            unsigned long long irq;
-            unsigned long long softirq;
-            unsigned long long steal;
-            unsigned long long guest;
-            unsigned long long guest_nice;
-            sscanf(line, "%*s %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu", &user, &nice, &system, &idle, &iowait, &irq, &softirq, &steal, &guest, &guest_nice);
-            unsigned long long curr_idle = idle + iowait;
-            unsigned long long curr_non_idle = user + nice + system + irq + softirq + steal;
-            unsigned long long curr_total = curr_idle + curr_non_idle;
-            new_data << qMakePair(curr_non_idle, curr_total);
-        }
-    }
-    if (fp) fclose(fp);
-    if (last_data.isEmpty())
-    {
-        last_data = new_data;
-        new_data.clear();
-        return;
-    }
-    for (int i = 0; i < new_data.count(); i++)
-    {
-        double res = 0.0;
-        unsigned long long total_diff = new_data[i].second - last_data[i].second;
-        unsigned long long non_idle_diff = new_data[i].first - last_data[i].first;
-        if (total_diff == 0)
-        {
-            res = 0.0;
-        }
-        else
-        {
-            res = (static_cast<double>(non_idle_diff) / total_diff) * 100.0;
-        }
-        each_cpu_data.push_back(res);
-    }
-    last_data = new_data;
-    new_data.clear();
-}
 void Visual_CPU_Chart::contextMenuEvent(QContextMenuEvent *event)
 {
     QAction *know_what = menu->exec(mapToGlobal(event->pos()));
@@ -254,48 +220,39 @@ void Visual_CPU_Chart::contextMenuEvent(QContextMenuEvent *event)
     }
     else if (know_what == set_update_time)
     {
-        bool ok = false;
-        int time = QInputDialog::getInt(nullptr, tr("获取数值"), tr("侦测间隔(ms)"), update_time, 1, 2147483647, 100, &ok);
-        if (!ok)
+        Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取侦测间隔", "侦测间隔(ms)", staticMetaObject.className()}, {tr("获取数值"), tr("获取侦测间隔"), tr("侦测间隔(ms)")},
+        {1, update_time, 100, 2147483647}, [this](int time)
         {
-            return;
-        }
-        update_time = time;
-        timeout_slot();
+            update_time = time;
+            timeout_slot();
+        }, nullptr);
     }
     else if (know_what == set_vector_long)
     {
-        bool ok = false;
-        int time = QInputDialog::getInt(nullptr, tr("获取数值"), tr("数据点数量"), vector_long, 1, 2147483647, 10, &ok);
-        if (!ok)
+        Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取数据点数量", "数据点数量", staticMetaObject.className()}, {tr("获取数值"), tr("获取数据点数量"), tr("数据点数量")},
+        {1, vector_long, 10, 2147483647}, [this](int time)
         {
-            return;
-        }
-        vector_long = time;
-        timeout_slot();
+            vector_long = time;
+            timeout_slot();
+        }, nullptr);
     }
     else if (know_what == set_channel)
     {
-        bool ok = false;
-        int time = QInputDialog::getInt(nullptr, tr("获取数值"), tr("侦测频道(-1为全频道,0为平均值)"), channel, -1, 2147483647, 1, &ok);
-        if (!ok)
+        Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取侦测频道(-1为全频道,0为平均值)", "侦测频道", staticMetaObject.className()}, {tr("获取数值"), tr("获取侦测频道(-1为全频道,0为平均值)"), tr("侦测频道")},
+        {-1, channel, 1, 2147483647}, [this](int time)
         {
-            return;
-        }
-        channel = time;
-        timeout_slot();
+            channel = time;
+            timeout_slot();
+        }, nullptr);
     }
     else if (know_what == set_text_font)
     {
-        bool ok = false;
-        QFont g_font = QFontDialog::getFont(&ok, font, nullptr);
-        if (!ok)
+        Double_Font_Dialog::showDialog(nullptr, font, [this](QFont g_font)
         {
-            return;
-        }
-        font = g_font;
-        axisX->setLabelsFont(font);
-        axisY->setLabelsFont(font);
+            font = g_font;
+            axisX->setLabelsFont(font);
+            axisY->setLabelsFont(font);
+        }, nullptr);
     }
     else if (know_what == set_line_color)
     {
@@ -323,6 +280,10 @@ void Visual_CPU_Chart::contextMenuEvent(QContextMenuEvent *event)
             }
             series_list[i]->setColor(colorDialog.currentColor());
         }
+    }
+    else if (know_what == visual_chart_set)
+    {
+        Visual_Chart_Settings_Dialog::showDialog(this, dialog_settings, [this](){update_chart_style();}, nullptr);
     }
     else
     {

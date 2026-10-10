@@ -1,7 +1,18 @@
+#include "core/easy_desktop_version.h"
 #include "desktop_background.h"
 #include <iostream>
 #include <fstream>
+#include "core/tools/trans/trans_sender.h"
+#include <QMessageBox>
+#include <QBuffer>
+#include <QImageReader>
+
+#include "core/libraryload/loader_include.hpp"
+
+#include <QGraphicsItem>
+
 static bool sort_data(Path_Info list1, Path_Info list2);
+
 QSize Desktop_Background::get_Image_Size(QString path)
 {
     QImageReader reader(path);
@@ -35,7 +46,7 @@ void Desktop_Background::mouse_move_event(int mouse_x, int mouse_y)
     {
         return;
     }
-    if (!btnCheck->doing)
+    if (!btnCheck->m_isRunning())
     {
         return;
     }
@@ -71,7 +82,7 @@ void Desktop_Background::mouse_move_event(int mouse_x, int mouse_y)
     }
     if (path_list[Path_List_Index].is_image)
     {
-        image_background->move(base_point.x() + move_x, base_point.y() + move_y);//频繁执行占用低
+        image_background->move(base_point.x() + move_x, base_point.y() + move_y);
     }
     else
     {
@@ -85,7 +96,7 @@ void Desktop_Background::Update_Widget()
         return;
     }
     updating = true;
-    btnCheck->doing = false;
+    btnCheck->m_stop();
     resize(desktop_width, desktop_height);
     if (path_list.count() == 0)
     {
@@ -103,12 +114,27 @@ void Desktop_Background::Update_Widget()
     {
         return;
     }
+
     image_movie->stop();
-    media_player->stop();
+    Multimedia_Loader::instance()->playerStop(media_player);
+    Multimedia_Loader::instance()->playerClearMedia(media_player);
     image_background->hide();
     graphicsView->hide();
     unload_plugin();
-    if (path_list[Path_List_Index].path.endsWith(".so"))
+    use_plugin = false;
+
+    //取消正在进行的远程下载
+    m_remoteImageReady = false;
+    m_remoteImageData.clear();
+    if (m_remoteImageBuffer)
+    {
+        m_remoteImageBuffer->deleteLater();
+        m_remoteImageBuffer = nullptr;
+    }
+
+    int wtype = path_list[Path_List_Index].wallpaper_type;
+
+    if (wtype == 2)//Plugin
     {
         use_plugin = true;
         load_plugin(path_list[Path_List_Index].path);
@@ -134,20 +160,106 @@ void Desktop_Background::Update_Widget()
         updating = false;
         return;
     }
+
     use_plugin = false;
-    if (path_list[Path_List_Index].is_image)
+
+    if (wtype == 0 || wtype == 3)//本地图像或远程图像
     {
+        path_list[Path_List_Index].is_image = true;
+
+        if (wtype == 0)//本地图像
+        {
+            image_movie->setFileName(path_list[Path_List_Index].path);
+            Desktop_Background::Second_Update_Widget();
+        }
+        else//远程图像
+        {
+            QUrl url(path_list[Path_List_Index].path);
+
+            //每次发起新请求,递增序号,使旧请求回调失效
+            ++m_networkRequestId;
+            int requestId = m_networkRequestId;
+
+            // 使用QPointer保护,防止回调时对象已析构
+            QPointer<Desktop_Background> guard(this);
+
+            QNetwork_Loader::instance()->get(url, [guard, requestId](const QByteArray &data, const QString &errorString)
+            {
+                //检查对象是否存活
+                if (!guard) return;
+
+                //检查请求是否过期
+                if (requestId != guard->m_networkRequestId) return;
+
+                if (!errorString.isEmpty())
+                {
+                    guard->image_background->setText(QObject::tr("远程加载失败").arg(errorString));
+                    guard->image_background->show();
+                    guard->updating = false;
+                    return;
+                }
+
+                if (data.isEmpty())
+                {
+                    guard->image_background->setText(QObject::tr("远程加载数据为空"));
+                    guard->image_background->show();
+                    guard->updating = false;
+                    return;
+                }
+
+                guard->m_remoteImageData = data;
+                guard->m_remoteImageBuffer = new QBuffer(&guard->m_remoteImageData, guard);
+                if (!guard->m_remoteImageBuffer->open(QIODevice::ReadOnly))
+                {
+                    guard->image_background->setText(QObject::tr("远程加载Buffer错误"));
+                    guard->image_background->show();
+                    guard->updating = false;
+                    return;
+                }
+
+                guard->image_movie->setDevice(guard->m_remoteImageBuffer);
+                guard->m_remoteImageReady = true;
+                guard->Desktop_Background::Second_Update_Widget();
+            });
+            //等待下载完成
+            return;
+        }
+    }
+    else if (wtype == 1 || wtype == 4)//本地或远程视频
+    {
+        path_list[Path_List_Index].is_image = false;
+
+        static_cast<Ffmpeg_Video_Item *>(video_item)->resetForNewMedia();
+
+        if (!graphicsView->updatesEnabled())
+        {
+            graphicsView->setUpdatesEnabled(true);
+        }
+
+        graphicsView->resetTransform();
+        graphicsView->resetCachedContent();
+        graphicsView->viewport()->update();
+
+        graphicsView->resize(desktop_width, desktop_height);
+        graphicsView->show();
+
+        Multimedia_Loader::instance()->playerClearMedia(media_player);
+        call_video_update = true;
+        if (wtype == 1)
+        {
+            Multimedia_Loader::instance()->playerSetMedia(media_player, QUrl::fromLocalFile(path_list[Path_List_Index].path));
+        }
+        else
+        {
+            Multimedia_Loader::instance()->playerSetMedia(media_player, QUrl(path_list[Path_List_Index].path));
+        }
+        Multimedia_Loader::instance()->playerPlay(media_player);
+    }
+    else//未知类型,按本地图像处理
+    {
+        path_list[Path_List_Index].is_image = true;
         image_movie->setFileName(path_list[Path_List_Index].path);
         Desktop_Background::Second_Update_Widget();
-    }
-    else
-    {
-        graphicsView->resize(desktop_width, desktop_height);
-        graphicsView->show();//被优化了,必须show才有emit
-        media_player->setMedia(nullptr);
-        call_video_update = true;
-        media_player->setMedia(QUrl::fromLocalFile(path_list[Path_List_Index].path));
-        media_player->play();
     }
 }
 void Desktop_Background::geometry_change()
@@ -193,7 +305,7 @@ void Desktop_Background::geometry_change()
     else
     {
         graphicsView->resize(desktop_width, desktop_height);
-        graphicsView->show();//被优化了,必须show才有emit
+        graphicsView->show();
     }
     Desktop_Background::Second_Update_Widget();
 }
@@ -215,14 +327,30 @@ void Desktop_Background::plugin_settings_event()
 }
 void Desktop_Background::load_plugin(QString filepath)
 {
-    if (filepath.isEmpty()) return;
-    if (plugin_loader->isLoaded()) unload_plugin();
+    if (filepath.isEmpty())
+    {
+        return;
+    }
+    if (plugin_loader->isLoaded())
+    {
+        unload_plugin();
+    }
     plugin_loader->setFileName(filepath);
     if (!plugin_loader->load())
     {
-        qDebug() << tr("插件导入失败:") << plugin_loader->errorString();
+        QMessageBox::critical(nullptr, tr("错误"), tr("插件导入失败:") + " " + plugin_loader->errorString());
         use_plugin = false;
         return;
+    }
+    if (!is_Ext_plugin())
+    {
+        QMessageBox::StandardButton name_ans = QMessageBox::question(nullptr, tr("是否加载"), filepath + "\n" + tr("该插件元数据不匹配,是否继续加载?"));
+        if (name_ans != QMessageBox::Yes)
+        {
+            plugin_loader->unload();
+            use_plugin = false;
+            return;
+        }
     }
     QObject *pluginInstance = plugin_loader->instance();
     if (!pluginInstance)
@@ -244,8 +372,63 @@ void Desktop_Background::load_plugin(QString filepath)
                     plugin_interface->inited = true;
                     if (theme_color)
                     {
-                        plugin_interface->update_style(*theme_color, *theme_background_color, *theme_text_color, *select_text_color, *disabled_text_color, *checked_icon_path);
+                        plugin_interface->update_style(*theme_color,
+                                                       *theme_background_color,
+                                                       *theme_text_color,
+                                                       *select_text_color,
+                                                       *disabled_text_color,
+                                                       *checked_icon_path);
                     }
+                    if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+                    {
+                        if (plugin_interface->inited && theme_color)
+                        {
+                            plugin_interface->update_style_V2(*theme_color,
+                                                              *theme_background_color,
+                                                              *theme_text_color,
+                                                              *select_text_color,
+                                                              *disabled_text_color,
+                                                              *checked_icon_path,
+                                                              *checked_and_selected_icon_path,
+                                                              *radius,
+                                                              *icon_size,
+                                                              *separator_color,
+                                                              *min_width,
+                                                              *on_blurring_type,
+                                                              *text_font,
+                                                              *menu_outline_color,
+                                                              *menu_outline_width,
+                                                              *blur_radius,
+                                                              *highlight_color);
+                        }
+                    }
+
+                    if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+                    {
+                        plugin_interface->init_V_0_0_3(path_list[Path_List_Index],
+                        {"Alsa_Loader",
+                         "Archive_Loader",
+                         "Cairo_Loader",
+                         "Ffmpeg_Loader",
+                         "Glib_Loader",
+                         "KF5_Loader",
+                         "Multimedia_Loader",
+                         "Poppler_Loader",
+                         "Pulse_Loader",
+                         "Dbus_Loader",
+                         "QNetwork_Loader",
+                         "QPdf_Loader",
+                         "QSvg_Loader",
+                         "Rsvg_Loader",
+                         "X11_Loader"}, loader_seek_sender, loader_recive_sender);
+                        plugin_interface->easy_desktop_version(Easy_Desktop_Version::easy_desktop_version(), Easy_Desktop_Version::AKA_name());
+                    }
+                }
+                else
+                {
+                    use_plugin = false;
+                    plugin_loader->unload();
+                    plugin_interface = nullptr;
                 }
             }
         }
@@ -253,8 +436,14 @@ void Desktop_Background::load_plugin(QString filepath)
 }
 void Desktop_Background::unload_plugin()
 {
-    if (!plugin_loader->isLoaded()) return;
-    if (!plugin_interface) return;
+    if (!plugin_loader->isLoaded())
+    {
+        return;
+    }
+    if (!plugin_interface)
+    {
+        return;
+    }
     if (is_Ext_plugin())
     {
         if (Desktop_Background::Contains_Ext_Plugin(plugin_interface->Ext_Name, "Easy_Desktop_Wallpaper"))
@@ -281,9 +470,15 @@ bool Desktop_Background::Contains_Ext_Plugin(QString Ext_name, QString plugin_co
 bool Desktop_Background::is_Ext_plugin()
 {
     QJsonObject root_obj = plugin_loader->metaData();
-    if (!root_obj.contains("MetaData")) return false;
+    if (!root_obj.contains("MetaData"))
+    {
+        return false;
+    }
     QJsonValue meta_value = root_obj.value("MetaData");
-    if (!meta_value.isObject()) return false;
+    if (!meta_value.isObject())
+    {
+        return false;
+    }
     QJsonObject meta_obj = meta_value.toObject();
     return meta_obj.contains("Ext_Wallpaper_Plugin");
 }
@@ -295,9 +490,32 @@ void Desktop_Background::style_update()
         {
             if (plugin_interface->Plugin_Version >= P_Version{0, 0, 1})
             {
-                if (plugin_interface->inited)
+                if (plugin_interface->inited && theme_color)
                 {
                     plugin_interface->update_style(*theme_color, *theme_background_color, *theme_text_color, *select_text_color, *disabled_text_color, *checked_icon_path);
+                }
+            }
+            if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+            {
+                if (plugin_interface->inited && theme_color)
+                {
+                    plugin_interface->update_style_V2(*theme_color,
+                                                      *theme_background_color,
+                                                      *theme_text_color,
+                                                      *select_text_color,
+                                                      *disabled_text_color,
+                                                      *checked_icon_path,
+                                                      *checked_and_selected_icon_path,
+                                                      *radius,
+                                                      *icon_size,
+                                                      *separator_color,
+                                                      *min_width,
+                                                      *on_blurring_type,
+                                                      *text_font,
+                                                      *menu_outline_color,
+                                                      *menu_outline_width,
+                                                      *blur_radius,
+                                                      *highlight_color);
                 }
             }
         }
@@ -313,15 +531,35 @@ void Desktop_Background::Second_Update_Widget()
     {
         return;
     }
+
     QSize image_size;
-    if (path_list[Path_List_Index].is_image)
+    int wtype = path_list[Path_List_Index].wallpaper_type;
+    if (wtype == 3 && m_remoteImageReady)//远程图像
+    {
+        QImage tmpImage;
+        if (tmpImage.loadFromData(m_remoteImageData))
+        {
+            image_size = tmpImage.size();
+        }
+        else
+        {
+            image_size = QSize(0, 0);
+        }
+    }
+    else if (path_list[Path_List_Index].is_image)
     {
         image_size = Desktop_Background::get_Image_Size(path_list[Path_List_Index].path);
     }
     else
     {
-        image_size = video_item->size().toSize();
+        QSizeF ns = static_cast<Ffmpeg_Video_Item *>(video_item)->nativeSize();
+        if (ns.width() > 0 && ns.height() > 0)
+        {
+            saving_videoSize = ns;
+        }
+        image_size = saving_videoSize.toSize();
     }
+
     QSize final_size;
     switch (path_list[Path_List_Index].scale_type)
     {
@@ -437,9 +675,9 @@ void Desktop_Background::Second_Update_Widget()
     {
         graphicsView->move(base_point);
         graphicsView->resize(final_size);
-        QTransform transform;
-        transform.scale(QSizeF(final_size).width() / video_item->size().width(),QSizeF(final_size).height() / video_item->size().height());
-        video_item->setTransform(transform);
+        graphicsView->resetTransform();
+        static_cast<Ffmpeg_Video_Item *>(video_item)->setSize(final_size);
+        static_cast<Ffmpeg_Video_Item *>(video_item)->setAspectRatioMode(Qt::IgnoreAspectRatio);
         graphicsView->show();
     }
     if (path_list[Path_List_Index].mouse_effect)
@@ -469,7 +707,7 @@ void Desktop_Background::Second_Update_Widget()
         {
             graphicsView->move(base_point + QPoint(move_x, move_y));
         }
-        btnCheck->doing = true;
+        btnCheck->m_start();
     }
     updating = false;
     if (path_list[Path_List_Index].is_image)
@@ -478,7 +716,7 @@ void Desktop_Background::Second_Update_Widget()
     }
     else
     {
-        media_player->play();
+        Multimedia_Loader::instance()->playerPlay(media_player);
     }
 }
 void Desktop_Background::Play()
@@ -512,9 +750,9 @@ void Desktop_Background::Play()
     }
     if (graphicsView->isVisible())
     {
-        if (media_player->state() != QMediaPlayer::State::PlayingState)
+        if (Multimedia_Loader::instance()->playerState(media_player) != Multimedia_Loader::PlayingState)
         {
-            media_player->play();
+            Multimedia_Loader::instance()->playerPlay(media_player);
         }
     }
 }
@@ -542,17 +780,17 @@ void Desktop_Background::Pause()
     }
     if (graphicsView->isVisible())
     {
-        if (media_player->state() == QMediaPlayer::State::PlayingState)
+        if (Multimedia_Loader::instance()->playerState(media_player) == Multimedia_Loader::PlayingState)
         {
-            media_player->pause();
+            Multimedia_Loader::instance()->playerPause(media_player);
         }
     }
 }
 void Desktop_Background::Mouse_Play()
 {
-    if (!btnCheck->doing)
+    if (!btnCheck->m_isRunning())
     {
-        btnCheck->doing = true;
+        btnCheck->m_start();
         Desktop_Background::mouse_move_event(QCursor::pos().x(), QCursor::pos().y());
     }
 }
@@ -564,22 +802,29 @@ bool Desktop_Background::Get_Playing_State()
     }
     else
     {
-        return media_player->state() == QMediaPlayer::State::PlayingState;
+        return Multimedia_Loader::instance()->playerState(media_player) == Multimedia_Loader::PlayingState;
     }
 }
 bool Desktop_Background::Get_Mouse_Playing_State()
 {
-    return btnCheck->doing;
+    return btnCheck->m_isRunning();
 }
 void Desktop_Background::Mouse_Pause()
 {
-    btnCheck->doing = false;
+    btnCheck->m_stop();
 }
 Desktop_Background::Desktop_Background(QWidget *parent)
     :QWidget(parent)
 {
+    m_remoteImageReady = false;
+    m_remoteImageBuffer = nullptr;
+    QNetwork_Loader::instance();
+
+    media_player = Multimedia_Loader::instance()->createMediaPlayer(this);
+    video_item  = Multimedia_Loader::instance()->createVideoItem();
+
     image_movie->stop();
-    media_player->stop();
+    Multimedia_Loader::instance()->playerStop(media_player);
     image_background->hide();
     graphicsView->hide();
     scene->setItemIndexMethod(QGraphicsScene::NoIndex);
@@ -587,63 +832,86 @@ Desktop_Background::Desktop_Background(QWidget *parent)
     graphicsView->setRenderHint(QPainter::RenderHint::SmoothPixmapTransform, true);
     move(0, 0);
     image_background->setMovie(image_movie);
-    media_player->setVideoOutput(video_item);
-    scene->addItem(video_item);
+    scene->addItem(static_cast<Ffmpeg_Video_Item *>(video_item));
+    Multimedia_Loader::instance()->playerSetVideoOutput(media_player, video_item);
+    Multimedia_Loader::instance()->playerSetPlaybackOption(media_player, 3);
     image_movie->setCacheMode(QMovie::CacheAll);
-    graphicsView->setCacheMode(QGraphicsView::CacheBackground);
+
+    graphicsView->setCacheMode(QGraphicsView::CacheNone);
+    graphicsView->setViewportUpdateMode(QGraphicsView::FullViewportUpdate);
+    graphicsView->setOptimizationFlag(QGraphicsView::DontSavePainterState, true);
+
     holding_pos_timer->setInterval(50);
-    connect(holding_pos_timer, &QTimer::timeout, this, [=]
+    connect(holding_pos_timer, &QTimer::timeout, this, [=]()
     {
-        if (holding_time < holding_max_time)
+        if (holding_value < 0)
         {
-            holding_time++;//可能不优雅,但想不到更好的方法.positionChanged(qint64 position)并不稳定,load时无效
-            if (media_player->duration() != 0)
+            if (holding_time < holding_max_time)
             {
-                media_player->setPosition(media_player->duration() * holding_value / 100);
+                holding_time++;
+                if (Multimedia_Loader::instance()->playerDuration(media_player) != 0)
+                {
+                    Multimedia_Loader::instance()->playerSetPosition(media_player, Multimedia_Loader::instance()->playerDuration(media_player) * -holding_value / 100);
+                    holding_pos_timer->stop();
+                    holding_time = 0;
+                }
+            }
+            else
+            {
                 holding_pos_timer->stop();
                 holding_time = 0;
             }
         }
         else
         {
-            holding_pos_timer->stop();
-            holding_time = 0;
+            if (holding_time < holding_max_time)
+            {
+                holding_time++;
+                if (Multimedia_Loader::instance()->playerDuration(media_player) != 0)
+                {
+                    Multimedia_Loader::instance()->playerSetPosition(media_player, holding_value);
+                    holding_pos_timer->stop();
+                    holding_time = 0;
+                }
+            }
+            else
+            {
+                holding_pos_timer->stop();
+                holding_time = 0;
+            }
         }
+
     });
-    connect(media_player, &QMediaPlayer::stateChanged,this,[=](QMediaPlayer::State new_state)
+
+
+    Multimedia_Loader::instance()->setVideoItemNativeSizeChangedCallback(video_item, [=](const QSizeF &size)
     {
-        if (sending_info)
+        if (size.width() <= 0 || size.height() <= 0)
         {
             return;
         }
-        if (!updating)
+
+        if (!graphicsView->updatesEnabled())
         {
-            if (new_state == QMediaPlayer::State::StoppedState)
-            {
-                graphicsView->setUpdatesEnabled(false);
-                media_player->setMedia(QUrl::fromLocalFile(path_list[Path_List_Index].path));
-                media_player->play();
-            }
+            graphicsView->setUpdatesEnabled(true);
         }
-    });
-    connect(video_item,&QGraphicsVideoItem::nativeSizeChanged,this,[=](const QSizeF &size)
-    {
-        if (call_video_update && size.width() > 0 && size.height() > 0)
+
+        if (call_video_update)
         {
             call_video_update = false;
-            media_player->pause();
-            video_item->setSize(size);
+            Multimedia_Loader::instance()->playerPause(media_player);
+            Multimedia_Loader::instance()->videoItemSetSize(video_item, size);
+            saving_videoSize = size;
             Desktop_Background::Second_Update_Widget();
         }
-        else if (size.width() > 0 && size.height() > 0)
+        else
         {
-            if (!graphicsView->updatesEnabled())
-            {
-                QTimer::singleShot(25, this, [=]{graphicsView->setUpdatesEnabled(true);});//MediaPlayer播放完后会有短暂黑屏
-            }
+            saving_videoSize = size;
         }
+
+        graphicsView->viewport()->update();
     });
-    connect(btnCheck,&keyScan::mouse_move,this,&Desktop_Background::mouse_move_event);//高耗能
+    connect(btnCheck, &keyScan::mouse_move, this, &Desktop_Background::mouse_move_event);
     btnCheck->start();
     connect(image_movie, &QMovie::frameChanged, this, [=](int frame)
     {
@@ -652,26 +920,31 @@ Desktop_Background::Desktop_Background(QWidget *parent)
             return;
         }
         int all_frame = image_movie->frameCount();
+        emit set_dialog_using_qint64(frame, all_frame);
         if (all_frame <= 0)
         {
+            emit send_position(0, tr("无意义"));
             return;
         }
         int result = frame * 100 / all_frame;
         emit send_position(result, QString::number(frame));
     });
-    connect(media_player, &QMediaPlayer::positionChanged, this, [=](qint64 position)
+
+    Multimedia_Loader::instance()->setPlayerPositionChangedCallback(media_player, [this](qint64 position)
     {
         if (!graphicsView->isVisible())
         {
             return;
         }
-        qint64 all_position = media_player->duration();
+        qint64 all_position = Multimedia_Loader::instance()->playerDuration(media_player);
+        emit set_dialog_using_qint64(position, all_position);
         if (all_position <= 0)
         {
+            emit send_position(0, tr("无意义"));
             return;
         }
         int result = static_cast<int>(position * 100 / all_position);
-        position /= 1000;//mSec
+        position /= 1000;
         int sec = position % 60;
         int min = static_cast<int>(position / 60);
         QString text;
@@ -688,19 +961,154 @@ Desktop_Background::Desktop_Background(QWidget *parent)
         text += QString::number(sec);
         emit send_position(result, text);
     });
+
     connect(send_position_sender, &P_Sender::sig_Send_Data, this, [=](QVariant var)
     {
         QList<QVariant> item_list = var.toList();
         if (item_list.count() == 2)
         {
+            qint64 pos = 0;
+            qint64 dur = 1;
+            if (plugin_interface)
+            {
+                if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+                {
+                    if (plugin_interface->inited)
+                    {
+                        plugin_interface->get_qint64_pos_and_dur_sender(pos, dur);
+                    }
+                }
+            }
+            emit set_dialog_using_qint64(pos, dur);
             emit send_position(item_list[0].toInt(), item_list[1].toString());
         }
     });
+    connect(Trans_Sender::instance(), &Trans_Sender::Trans_sig, this, [=]()
+    {
+        if (use_plugin)
+        {
+            if (plugin_interface)
+            {
+                if (plugin_interface->Plugin_Version >= P_Version{0, 0, 2})
+                {
+                    if (plugin_interface->inited)
+                    {
+                        plugin_interface->Trans_Update();
+                    }
+                }
+            }
+        }
+    });
+    connect(loader_seek_sender, &P_Sender::sig_Send_Data, this, [this](QVariant var)
+    {
+        if (var.canConvert<QString>())
+        {
+            QString loader_name = var.toString();
+
+            if (loader_name == "Alsa_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Alsa_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Archive_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Archive_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Cairo_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Cairo_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Ffmpeg_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Ffmpeg_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Glib_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Glib_Loader::instance());
+                return;
+            }
+            else if (loader_name == "KF5_Loader")
+            {
+                loader_recive_sender->Send_Ptr(KF5_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Multimedia_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Multimedia_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Poppler_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Poppler_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Pulse_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Pulse_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Dbus_Loader")
+            {
+                loader_recive_sender->Send_Ptr(QDbus_Loader::instance());
+                return;
+            }
+            else if (loader_name == "QNetwork_Loader")
+            {
+                loader_recive_sender->Send_Ptr(QNetwork_Loader::instance());
+                return;
+            }
+            else if (loader_name == "QPdf_Loader")
+            {
+                loader_recive_sender->Send_Ptr(QPdf_Loader::instance());
+                return;
+            }
+            else if (loader_name == "QSvg_Loader")
+            {
+                loader_recive_sender->Send_Ptr(QSvg_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Rsvg_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Rsvg_Loader::instance());
+                return;
+            }
+            else if (loader_name == "X11_Loader")
+            {
+                loader_recive_sender->Send_Ptr(X11_Loader::instance());
+                return;
+            }
+        }
+
+        loader_recive_sender->Send_Ptr(nullptr);
+    });
+}
+Desktop_Background::~Desktop_Background()
+{
+    if (holding_pos_timer)
+    {
+        disconnect(holding_pos_timer, &QTimer::timeout, this, nullptr);
+        holding_pos_timer->stop();
+    }
+
+    if (media_player)
+    {
+        Multimedia_Loader::instance()->playerStop(media_player);
+        Multimedia_Loader::instance()->playerSetVideoOutput(media_player, nullptr);
+        Multimedia_Loader::instance()->removePlayerPositionChangedCallback(media_player);
+        Multimedia_Loader::instance()->removePlayerStateChangedCallback(media_player);
+        Multimedia_Loader::instance()->removePlayerMediaStatusChangedCallback(media_player);
+        Multimedia_Loader::instance()->removePlayerCurrentIndexChangedCallback(media_player);
+        Multimedia_Loader::instance()->destroyMediaPlayer(media_player);
+        media_player = nullptr;
+    }
 }
 void Desktop_Background::Set_Speed(int value)
 {
     qreal result = static_cast<qreal>(value) / 100;
-    media_player->setPlaybackRate(result);
+    Multimedia_Loader::instance()->playerSetPlaybackRate(media_player, result);
     image_movie->setSpeed(value);
     if (use_plugin)
     {
@@ -716,9 +1124,48 @@ void Desktop_Background::Set_Speed(int value)
         }
     }
 }
+void Desktop_Background::Set_Pitch(int value)
+{
+    qreal result = static_cast<qreal>(value) / 100;
+    Multimedia_Loader::instance()->playerSetPitch(media_player, result);
+    image_movie->setSpeed(value);
+    if (use_plugin)
+    {
+        if (plugin_interface)
+        {
+            if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+            {
+                if (plugin_interface->inited)
+                {
+                    plugin_interface->setPitch(value);
+                }
+            }
+        }
+    }
+}
+void Desktop_Background::Set_Position_qint64(qint64 value)
+{
+    holding_value = value;
+    holding_time = 0;
+    holding_pos_timer->start();
+    image_movie->jumpToFrame(static_cast<int>(value));
+    if (use_plugin)
+    {
+        if (plugin_interface)
+        {
+            if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+            {
+                if (plugin_interface->inited)
+                {
+                    plugin_interface->setPosition_qint64(value);
+                }
+            }
+        }
+    }
+}
 void Desktop_Background::Set_Volume(int value)
 {
-    media_player->setVolume(value);
+    Multimedia_Loader::instance()->playerSetVolume(media_player, value);
     if (use_plugin)
     {
         if (plugin_interface)
@@ -735,7 +1182,7 @@ void Desktop_Background::Set_Volume(int value)
 }
 void Desktop_Background::Set_Position(int value)
 {
-    holding_value = value;
+    holding_value = -value;
     holding_time = 0;
     holding_pos_timer->start();
     image_movie->jumpToFrame(static_cast<int>(static_cast<double>(image_movie->frameCount() * value) / 100));
@@ -762,17 +1209,17 @@ static bool sort_data(Path_Info list1, Path_Info list2)
 void Desktop_Background::save(QSettings *settings)
 {
     settings->beginGroup("Background");
-    settings->setValue("Path_List_Index", Path_List_Index);
-    settings->setValue("Path_List_Count", path_list.count());
+    if (Path_List_Index != 0) settings->setValue("Path_List_Index", Path_List_Index);
+    if (path_list.count() != 0) settings->setValue("Path_List_Count", path_list.count());
     settings->endGroup();
     for (int i = 0; i < path_list.count(); i++)
     {
         settings->beginGroup(QString("Wallpaper%1").arg(i));
-        settings->setValue("Empty", path_list[i].Empty);
-        settings->setValue("id", path_list[i].id);
-        settings->setValue("name", path_list[i].name);
-        settings->setValue("is_image", path_list[i].is_image);
-        settings->setValue("path", path_list[i].path);
+        if (path_list[i].Empty != true) settings->setValue("Empty", path_list[i].Empty);
+        if (path_list[i].id != 0) settings->setValue("id", path_list[i].id);
+        if (path_list[i].name != QStringLiteral("")) settings->setValue("name", path_list[i].name);
+        if (path_list[i].is_image != true) settings->setValue("is_image", path_list[i].is_image);
+        if (path_list[i].path != QStringLiteral("")) settings->setValue("path", path_list[i].path);
         int index;
         switch (path_list[i].scale_type)
         {
@@ -817,14 +1264,14 @@ void Desktop_Background::save(QSettings *settings)
             break;
         }
         }
-        settings->setValue("scale_type", index);
-        settings->setValue("center", path_list[i].center);
-        settings->setValue("mouse_effect", path_list[i].mouse_effect);
-        settings->setValue("k_mouse_move_width", path_list[i].k_mouse_move_width);
-        settings->setValue("k_mouse_move_height", path_list[i].k_mouse_move_height);
-        settings->setValue("delta_x", path_list[i].delta_x);
-        settings->setValue("delta_y", path_list[i].delta_y);
-        settings->setValue("on_Antialiasing", path_list[i].on_Antialiasing);
+        if (index != 6) settings->setValue("scale_type", index);
+        if (path_list[i].center != true) settings->setValue("center", path_list[i].center);
+        if (path_list[i].mouse_effect != false) settings->setValue("mouse_effect", path_list[i].mouse_effect);
+        if (!qFuzzyCompare(path_list[i].k_mouse_move_width, 0)) settings->setValue("k_mouse_move_width", path_list[i].k_mouse_move_width);
+        if (!qFuzzyCompare(path_list[i].k_mouse_move_height, 0)) settings->setValue("k_mouse_move_height", path_list[i].k_mouse_move_height);
+        if (path_list[i].delta_x != 0) settings->setValue("delta_x", path_list[i].delta_x);
+        if (path_list[i].delta_y != 0) settings->setValue("delta_y", path_list[i].delta_y);
+        if (path_list[i].on_Antialiasing != true) settings->setValue("on_Antialiasing", path_list[i].on_Antialiasing);
         index = 0;
         switch (path_list[i].mouse_control_type)
         {
@@ -839,12 +1286,23 @@ void Desktop_Background::save(QSettings *settings)
             break;
         }
         }
-        settings->setValue("mouse_control_type", index);
-        settings->setValue("wallpaper_width", path_list[i].wallpaper_width);
-        settings->setValue("wallpaper_height", path_list[i].wallpaper_height);
+        if (index != 0) settings->setValue("mouse_control_type", index);
+        if (path_list[i].wallpaper_width != 0) settings->setValue("wallpaper_width", path_list[i].wallpaper_width);
+        if (path_list[i].wallpaper_height != 0) settings->setValue("wallpaper_height", path_list[i].wallpaper_height);
+
+        if (path_list[i].wallpaper_type != -1) settings->setValue("wallpaper_type", path_list[i].wallpaper_type);
         settings->endGroup();
     }
+
+    if (use_plugin && plugin_interface)
+    {
+        if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+        {
+            plugin_interface->call_plugin_save();
+        }
+    }
 }
+
 void Desktop_Background::load(QSettings *settings)
 {
     sending_info = true;
@@ -857,47 +1315,100 @@ void Desktop_Background::load(QSettings *settings)
     {
         settings->beginGroup(QString("Wallpaper%1").arg(i));
         bool Empty = settings->value("Empty", true).toBool();
+        Ext_Path_Info_V_0_0_1 info{0};
         if (Empty)
         {
-            path_list<<Path_Info(0,"",true,"",Scale_Type::Full,true,false,0,0,0,0,true);
+            info.Empty = true;
+            info.id = 0;
+            info.name = "";
+            info.is_image = true;
+            info.path = "";
+            info.scale_type = Scale_Type::Full;
+            info.center = true;
+            info.mouse_effect = false;
+            info.k_mouse_move_width = 0;
+            info.k_mouse_move_height = 0;
+            info.delta_x = 0;
+            info.delta_y = 0;
+            info.on_Antialiasing = true;
+            info.mouse_control_type = Mouse_Control_Type::Follow_Desktop;
+            info.wallpaper_width = 0;
+            info.wallpaper_height = 0;
+            info.wallpaper_type = 0;
         }
         else
         {
-            path_list<<Path_Info(
-                           static_cast<uint>(settings->value("id", 0).toInt()),
-                           settings->value("name", "").toString(),
-                           settings->value("is_image", true).toBool(),
-                           settings->value("path", "").toString(),
-                           (QList<Scale_Type>()
-                            <<Scale_Type::No
-                            <<Scale_Type::Each
-                            <<Scale_Type::Width
-                            <<Scale_Type::Height
-                            <<Scale_Type::Short
-                            <<Scale_Type::Long
-                            <<Scale_Type::Full
-                            <<Scale_Type::User
-                            )[settings->value("scale_type", 6).toInt()],
-                           settings->value("center", true).toBool(),
-                           settings->value("mouse_effect", false).toBool(),
-                           settings->value("k_mouse_move_width", 0).toDouble(),
-                           settings->value("k_mouse_move_height", 0).toDouble(),
-                           settings->value("delta_x", 0).toInt(),
-                           settings->value("delta_y", 0).toInt(),
-                           settings->value("on_Antialiasing", true).toBool(),
-                           (QList<Mouse_Control_Type>()
-                            <<Mouse_Control_Type::Follow_Desktop
-                            <<Mouse_Control_Type::Follow_Wallpaper
-                            )[settings->value("mouse_control_type", 0).toInt()],
-                           settings->value("wallpaper_width", 0).toInt(),
-                           settings->value("wallpaper_height", 0).toInt()
-                           );
+            info.Empty = false;
+            info.id = static_cast<uint>(settings->value("id", 0).toInt());
+            info.name = settings->value("name", "").toString();
+            info.is_image = settings->value("is_image", true).toBool();
+            info.path = settings->value("path", "").toString();
+            info.scale_type = (QList<Scale_Type>()
+                               <<Scale_Type::No
+                               <<Scale_Type::Each
+                               <<Scale_Type::Width
+                               <<Scale_Type::Height
+                               <<Scale_Type::Short
+                               <<Scale_Type::Long
+                               <<Scale_Type::Full
+                               <<Scale_Type::User
+                               )[settings->value("scale_type", 6).toInt()];
+            info.center = settings->value("center", true).toBool();
+            info.mouse_effect = settings->value("mouse_effect", false).toBool();
+            info.k_mouse_move_width = settings->value("k_mouse_move_width", 0).toDouble();
+            info.k_mouse_move_height = settings->value("k_mouse_move_height", 0).toDouble();
+            info.delta_x = settings->value("delta_x", 0).toInt();
+            info.delta_y = settings->value("delta_y", 0).toInt();
+            info.on_Antialiasing = settings->value("on_Antialiasing", true).toBool();
+            info.mouse_control_type = (QList<Mouse_Control_Type>()
+                                       <<Mouse_Control_Type::Follow_Desktop
+                                       <<Mouse_Control_Type::Follow_Wallpaper
+                                       )[settings->value("mouse_control_type", 0).toInt()];
+            info.wallpaper_width = settings->value("wallpaper_width", 0).toInt();
+            info.wallpaper_height = settings->value("wallpaper_height", 0).toInt();
+
+            int wtype = settings->value("wallpaper_type", -1).toInt();
+            if (wtype == -1)
+            {
+                if (info.path.endsWith(".so"))
+                {
+                    wtype = 2;//Plugin
+                }
+                else if (info.is_image)
+                {
+                    wtype = 0;//本地图像
+                }
+                else
+                {
+                    wtype = 1;//本地视频
+                }
+            }
+            info.wallpaper_type = wtype;
         }
+        path_list << info;
         settings->endGroup();
     }
     if (path_list.count() == 0)
     {
-        path_list<<Path_Info(0,"",true,"",Scale_Type::Full,true,false,0,0,0,0,true);
+        Ext_Path_Info_V_0_0_1 defaultInfo(0);
+        defaultInfo.Empty = true;
+        defaultInfo.id = 0;
+        defaultInfo.name = "";
+        defaultInfo.is_image = true;
+        defaultInfo.path = "";
+        defaultInfo.scale_type = Scale_Type::Full;
+        defaultInfo.center = true;
+        defaultInfo.mouse_effect = false;
+        defaultInfo.k_mouse_move_width = 0;
+        defaultInfo.k_mouse_move_height = 0;
+        defaultInfo.delta_x = 0;
+        defaultInfo.delta_y = 0;
+        defaultInfo.on_Antialiasing = true;
+        defaultInfo.mouse_control_type = Mouse_Control_Type::Follow_Desktop;
+        defaultInfo.wallpaper_width = 0;
+        defaultInfo.wallpaper_height = 0;
+        defaultInfo.wallpaper_type = 0;
+        path_list << defaultInfo;
     }
     sending_info = false;
     Update_Widget();

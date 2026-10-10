@@ -1,0 +1,82 @@
+{
+    "version": "0.0.1",
+    "language": "C++11",
+    "rules": [
+        {
+            "name": "variable",
+            "pattern": "\\b[a-z_][A-Za-z0-9_]*\\b",
+            "color": "#092e64"
+        },
+        {
+            "name": "function",
+            "pattern": "(?<![A-Za-z0-9_])([a-z_][A-Za-z0-9_]*)\\s*\\(",
+            "capture": 1,
+            "color": "#00677c"
+        },
+        {
+            "name": "class_name",
+            "pattern": "\\b([A-Z][A-Za-z0-9_]*)\\b",
+            "capture": 1,
+            "color": "#800080"
+        },
+        {
+            "name": "stream_object",
+            "pattern": "\\b(?:cout|cerr|cin|clog)\\b",
+            "color": "#ce5c00"
+        },
+        {
+            "name": "stream_manipulator",
+            "pattern": "\\b(?:endl|flush|ends)\\b",
+            "color": "#00677c"
+        },
+        {
+            "name": "keyword",
+            "pattern": "\\b(?:alignas|alignof|asm|auto|bool|break|case|catch|char|char16_t|char32_t|class|const|constexpr|const_cast|continue|decltype|default|delete|do|double|dynamic_cast|else|enum|explicit|export|extern|false|float|for|friend|goto|if|inline|int|long|mutable|namespace|new|noexcept|nullptr|operator|private|protected|public|register|reinterpret_cast|return|short|signed|sizeof|static|static_assert|static_cast|struct|switch|template|this|thread_local|throw|true|try|typedef|typeid|typename|union|unsigned|using|virtual|void|volatile|wchar_t|while)\\b",
+            "color": "#808000"
+        },
+        {
+            "name": "number",
+            "pattern": "\\b(?:0[xX][0-9a-fA-F]+|0[bB][01]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)[uUlLfF]*\\b",
+            "color": "#000080"
+        },
+        {
+            "name": "preprocessor_keyword",
+            "pattern": "^\\s*#\\s*([A-Za-z_]+)",
+            "capture": 1,
+            "color": "#000080"
+        },
+        {
+            "name": "macro_name",
+            "pattern": "\\b([A-Z_][A-Z0-9_]{1,})\\b",
+            "capture": 1,
+            "color": "#000080"
+        },
+        {
+            "name": "operator",
+            "pattern": "->\\*|->|<<|>>|<=|>=|==|!=|&&|\\|\\||\\+\\+|--|\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^=|<<=|>>=|::|[+\\-*/%=<>!&|^~]",
+            "color": "#00677c"
+        },
+        {
+            "name": "string_literal",
+            "pattern": "\"(?:\\\\.|[^\"\\\\])*\"",
+            "color": "#008000"
+        },
+        {
+            "name": "char_literal",
+            "pattern": "'(?:\\\\.|[^'\\\\])*'",
+            "color": "#008000"
+        },
+        {
+            "name": "line_comment",
+            "pattern": "//[^\\n]*",
+            "color": "#008000"
+        },
+        {
+            "name": "block_comment",
+            "kind": "multiline",
+            "start": "/\\*",
+            "end": "\\*/",
+            "color": "#008000"
+        }
+    ]
+}

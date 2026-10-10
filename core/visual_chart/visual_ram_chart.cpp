@@ -5,8 +5,14 @@
 #include <unistd.h>
 #include <stdint.h>
 #include <errno.h>
-Visual_RAM_Chart::Visual_RAM_Chart(QWidget *parent)
-    :Visual_Basic_Chart(parent)
+#include "core/dialog/single_int_dialog.h"
+#include "core/dialog/two_color_dialog.h"
+#include "core/dialog/double_font_dialog.h"
+#include <QContextMenuEvent>
+#include <QColorDialog>
+#include "core/tools/my_linux_libs.h"
+Visual_RAM_Chart::Visual_RAM_Chart(QWidget *parent, bool old_style)
+    :Visual_Basic_Chart(parent, old_style)
 {
     this->background_color = QColor(255,255,255,50);
     Update_Background();
@@ -23,7 +29,14 @@ Visual_RAM_Chart::Visual_RAM_Chart(QWidget *parent)
     menu->addSeparator();
     menu->addAction(set_text_font);
     menu->addAction(set_line_color);
+    menu->addSeparator();
+    menu->addAction(visual_chart_set);
+    menu->addSeparator();
     basic_context(menu);
+
+    axisX->setLabelsFont(font);
+    axisY->setLabelsFont(font);
+
     updateTimer->setInterval(update_time);
     connect(updateTimer, &QTimer::timeout, this, &Visual_RAM_Chart::timeout_slot);
 
@@ -40,7 +53,7 @@ Visual_RAM_Chart::Visual_RAM_Chart(QWidget *parent)
 void Visual_RAM_Chart::timeout_slot()
 {
     updateTimer->setInterval(update_time);
-    get_ram_data();
+    My_Linux_Libs::get_ram_data(ram_data, swap_data, ram_data_str, swap_data_str);
     if (ram_data_vec.size() > vector_long)
     {
         ram_data_vec.erase(ram_data_vec.begin(), ram_data_vec.begin() + ram_data_vec.size() - vector_long);
@@ -92,85 +105,29 @@ void Visual_RAM_Chart::timeout_slot()
 }
 Visual_RAM_Chart::~Visual_RAM_Chart()
 {
+    if (updateTimer)
+    {
+        disconnect(updateTimer, &QTimer::timeout, this, nullptr);
+        updateTimer->stop();
+    }
     if (visual_ram_chart_list)
     {
         visual_ram_chart_list->removeOne(this);
     }
 }
-void Visual_RAM_Chart::get_ram_data()
-{
-    FILE *fp = fopen("/proc/meminfo", "r");
-    if (!fp) return;
-    char line[256];
-    long total_mem = 0, free_mem = 0;
-    long total_swap = 0, free_swap = 0;
-    while (fgets(line, sizeof(line), fp))
-    {
-        if (strstr(line, "MemTotal:"))
-        {
-            sscanf(line, "MemTotal: %ld kB", &total_mem);
-        }
-        else if (strstr(line, "MemFree:"))
-        {
-            sscanf(line, "MemFree: %ld kB", &free_mem);
-        }
-        else if (strstr(line, "SwapTotal:"))
-        {
-            sscanf(line, "SwapTotal: %ld kB", &total_swap);
-        }
-        else if (strstr(line, "SwapFree:"))
-        {
-            sscanf(line, "SwapFree: %ld kB", &free_swap);
-        }
-    }
-    if (fp) fclose(fp);
-    ram_data = static_cast<double>(total_mem - free_mem) / total_mem * 100;
-    swap_data = static_cast<double>(total_swap - free_swap) / total_swap * 100;
-    double ram_res = total_mem - free_mem;//kB
-    double res1 = std::round(ram_res * 100) / 100;
-    ram_data_str = QString("%1KiB").arg(res1);
-    if (ram_res > 2048.0)
-    {
-        ram_res /= 1024;//mB
-        double res = std::round(ram_res * 100) / 100;
-        ram_data_str = QString("%1MiB").arg(res);
-    }
-    if (ram_res > 2048.0)
-    {
-        ram_res /= 1024;//gB
-        double res = std::round(ram_res * 100) / 100;
-        ram_data_str = QString("%1GiB").arg(res);
-
-    }
-    double swap_res = total_swap - free_swap;//kB
-    double res2 = std::round(swap_res * 100) / 100;
-    swap_data_str = QString("%1KiB").arg(res2);
-    if (swap_res > 2048.0)
-    {
-        swap_res /= 1024;//mB
-        double res = std::round(swap_res * 100) / 100;
-        swap_data_str = QString("%1MiB").arg(res);
-    }
-    if (swap_res > 2048.0)
-    {
-        swap_res /= 1024;//gB
-        double res = std::round(swap_res * 100) / 100;
-        swap_data_str = QString("%1GiB").arg(res);
-    }
-}
 void Visual_RAM_Chart::save(QSettings *settings)
 {
-    Basic_Widget::save(settings);
-    settings->setValue("update_time", update_time);
-    settings->setValue("channel", channel);
-    settings->setValue("vector_long", vector_long);
-    settings->setValue("line_color", line_color.rgba());
-    settings->setValue("sec_line_color", sec_line_color.rgba());
+    Visual_Basic_Chart::save(settings);
+    if (update_time != 1000) settings->setValue("update_time", update_time);
+    if (channel != 0) settings->setValue("channel", channel);
+    if (vector_long != 60) settings->setValue("vector_long", vector_long);
+    if (line_color.rgba() != QColor(0, 166, 255, 255).rgba()) settings->setValue("line_color", line_color.rgba());
+    if (sec_line_color.rgba() != QColor(198, 255, 230, 255).rgba()) settings->setValue("sec_line_color", sec_line_color.rgba());
     settings->setValue("font", font);
 }
 void Visual_RAM_Chart::load(QSettings *settings)
 {
-    Basic_Widget::load(settings);
+    Visual_Basic_Chart::load(settings);
     update_time = settings->value("update_time", 1000).toInt();
     channel = settings->value("channel", 0).toInt();
     vector_long = settings->value("vector_long", 60).toInt();
@@ -196,25 +153,21 @@ void Visual_RAM_Chart::contextMenuEvent(QContextMenuEvent *event)
     }
     else if (know_what == set_update_time)
     {
-        bool ok = false;
-        int time = QInputDialog::getInt(nullptr, tr("获取数值"), tr("侦测间隔(ms)"), update_time, 1, 2147483647, 100, &ok);
-        if (!ok)
+        Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取侦测间隔", "侦测间隔(ms)", staticMetaObject.className()}, {tr("获取数值"), tr("获取侦测间隔"), tr("侦测间隔(ms)")},
+        {1, update_time, 100, 2147483647}, [this](int time)
         {
-            return;
-        }
-        update_time = time;
-        timeout_slot();
+            update_time = time;
+            timeout_slot();
+        }, nullptr);
     }
     else if (know_what == set_vector_long)
     {
-        bool ok = false;
-        int time = QInputDialog::getInt(nullptr, tr("获取数值"), tr("数据点数量"), vector_long, 1, 2147483647, 10, &ok);
-        if (!ok)
+        Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取数据点数量", "数据点数量", staticMetaObject.className()}, {tr("获取数值"), tr("获取数据点数量"), tr("数据点数量")},
+        {1, vector_long, 10, 2147483647}, [this](int time)
         {
-            return;
-        }
-        vector_long = time;
-        timeout_slot();
+            vector_long = time;
+            timeout_slot();
+        }, nullptr);
     }
     else if (know_what == ram_channel)
     {
@@ -233,44 +186,45 @@ void Visual_RAM_Chart::contextMenuEvent(QContextMenuEvent *event)
     }
     else if (know_what == set_text_font)
     {
-        bool ok = false;
-        QFont g_font = QFontDialog::getFont(&ok, font, nullptr);
-        if (!ok)
+        Double_Font_Dialog::showDialog(nullptr, font, [this](QFont g_font)
         {
-            return;
-        }
-        font = g_font;
-        axisX->setLabelsFont(font);
-        axisY->setLabelsFont(font);
-
+            font = g_font;
+            axisX->setLabelsFont(font);
+            axisY->setLabelsFont(font);
+        }, nullptr);
     }
     else if (know_what == set_line_color)
     {
-        QColorDialog colorDialog;
-        colorDialog.setOption(QColorDialog::ShowAlphaChannel);
-        colorDialog.setCurrentColor(line_color);
-        colorDialog.setParent(nullptr);
-        colorDialog.setWindowTitle(tr("获取颜色"));
-        if (colorDialog.exec() != QDialog::Accepted)
-        {
-            return;
-        }
-        line_color = colorDialog.currentColor();
-        series->setColor(line_color);
         if (channel == -1)
+        {
+            Two_Color_Dialog::showDialog(nullptr, {"设置颜色", "设置折线颜色", "RAM", "SWAP", staticMetaObject.className()}, {tr("设置颜色"), tr("设置折线颜色"), tr("RAM"), tr("SWAP")},
+                                         line_color, sec_line_color, [this](QColor m_line_color, QColor m_sec_line_color)
+            {
+                line_color = m_line_color;
+                sec_line_color = m_sec_line_color;
+
+                series->setColor(line_color);
+                sec_series->setColor(sec_line_color);
+            }, nullptr);
+        }
+        else
         {
             QColorDialog colorDialog;
             colorDialog.setOption(QColorDialog::ShowAlphaChannel);
-            colorDialog.setCurrentColor(sec_line_color);
+            colorDialog.setCurrentColor(line_color);
             colorDialog.setParent(nullptr);
             colorDialog.setWindowTitle(tr("获取颜色"));
             if (colorDialog.exec() != QDialog::Accepted)
             {
                 return;
             }
-            sec_line_color = colorDialog.currentColor();
-            sec_series->setColor(sec_line_color);
+            line_color = colorDialog.currentColor();
+            series->setColor(line_color);
         }
+    }
+    else if (know_what == visual_chart_set)
+    {
+        Visual_Chart_Settings_Dialog::showDialog(this, dialog_settings, [this](){update_chart_style();}, nullptr);
     }
     else
     {

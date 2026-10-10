@@ -1,22 +1,18 @@
 #include "visual_pulseaudio_chart.h"
-void Visual_PulseAudio_Chart::set_icon(QString checked_icon_path)
+#include "core/dialog/single_int_dialog.h"
+#include "core/dialog/audio_wave_color_dialog.h"
+#include "core/dialog/double_font_dialog.h"
+#include <math.h>
+#include <QContextMenuEvent>
+
+#include "core/tools/pulse/pulseaudio_backend.h"
+#include "core/tools/pulse/alsa_backend.h"
+
+Visual_PulseAudio_Chart::Visual_PulseAudio_Chart(QWidget *parent, bool old_style)
+    :Visual_Basic_Chart(parent, old_style)
 {
-    use_rms_action->setIcon(QIcon(checked_icon_path));
-    use_dB_action->setIcon(QIcon(checked_icon_path));
-    use_peaks_action->setIcon(QIcon(checked_icon_path));
-    output_action->setIcon(QIcon(checked_icon_path));
-    input_action->setIcon(QIcon(checked_icon_path));
-    Basic_Widget::set_icon(checked_icon_path);
-}
-Visual_PulseAudio_Chart::Visual_PulseAudio_Chart(QWidget *parent)
-    :Visual_Basic_Chart(parent)
-{
-    input_spec.format = PA_SAMPLE_S16LE;
-    input_spec.rate = 44100;
-    input_spec.channels = 1;
-    output_spec.format = PA_SAMPLE_S16LE;
-    output_spec.rate = 44100;
-    output_spec.channels = 2;
+    backend = new PulseAudioBackend();
+
     Y_max = 120.0;
     Y_min = 120.0;
     pa_init();
@@ -48,28 +44,47 @@ Visual_PulseAudio_Chart::Visual_PulseAudio_Chart(QWidget *parent)
     menu->addAction(set_update_time);
     menu->addAction(set_vector_long);
     menu->addSeparator();
-    use_rms_action->setIcon(QIcon(":/base/this.svg"));
-    use_rms_action->setIconVisibleInMenu(true);
+    use_rms_action->setCheckable(true);
+    use_rms_action->setChecked(true);
     set_use_rms->addAction(use_rms_action);
-    use_dB_action->setIcon(QIcon(":/base/this.svg"));
-    use_dB_action->setIconVisibleInMenu(false);
+    use_dB_action->setCheckable(true);
+    use_dB_action->setChecked(false);
     set_use_rms->addAction(use_dB_action);
-    use_peaks_action->setIcon(QIcon(":/base/this.svg"));
-    use_peaks_action->setIconVisibleInMenu(false);
+    use_peaks_action->setCheckable(true);
+    use_peaks_action->setChecked(false);
     set_use_rms->addAction(use_peaks_action);
     menu->addMenu(set_use_rms);
-    output_action->setIcon(QIcon(":/base/this.svg"));
-    output_action->setIconVisibleInMenu(true);
+
+    menu->addSeparator();
+
+    output_action->setCheckable(true);
+    output_action->setChecked(true);
     set_monitor_type->addAction(output_action);
-    input_action->setIcon(QIcon(":/base/this.svg"));
-    input_action->setIconVisibleInMenu(false);
+    input_action->setCheckable(true);
+    input_action->setChecked(false);
     set_monitor_type->addAction(input_action);
     menu->addMenu(set_monitor_type);
+
+    pulseaudio_action->setCheckable(true);
+    pulseaudio_action->setChecked(true);
+    set_backend_type->addAction(pulseaudio_action);
+    alsa_action->setCheckable(true);
+    alsa_action->setChecked(false);
+    set_backend_type->addAction(alsa_action);
+    menu->addMenu(set_backend_type);
+
     menu->addAction(set_max_can_process);
     menu->addSeparator();
     menu->addAction(set_text_font);
     menu->addAction(set_line_color);
+    menu->addSeparator();
+    menu->addAction(visual_chart_set);
+    menu->addSeparator();
     basic_context(menu);
+
+    axisX->setLabelsFont(font);
+    axisY->setLabelsFont(font);
+
     pa_timer->setInterval(10);
     connect(pa_timer, &QTimer::timeout, this, &Visual_PulseAudio_Chart::pa_update);
     pa_timer->start();
@@ -77,6 +92,11 @@ Visual_PulseAudio_Chart::Visual_PulseAudio_Chart(QWidget *parent)
 }
 Visual_PulseAudio_Chart::~Visual_PulseAudio_Chart()
 {
+    if (pa_timer)
+    {
+        disconnect(pa_timer, &QTimer::timeout, this, nullptr);
+        pa_timer->stop();
+    }
     if (visual_pulseaudio_chart_list)
     {
         visual_pulseaudio_chart_list->removeOne(this);
@@ -85,221 +105,70 @@ Visual_PulseAudio_Chart::~Visual_PulseAudio_Chart()
 }
 void Visual_PulseAudio_Chart::pa_init()
 {
-    mainloop = pa_mainloop_new();
-    mainloop_api = pa_mainloop_get_api(mainloop);
-    context = pa_context_new(mainloop_api, "Easy_Desktop_Audio_Monitor");
-    pa_context_connect(context, nullptr, PA_CONTEXT_NOFLAGS, nullptr);
-    pa_context_set_state_callback(context, [](pa_context *c, void *userdata)
+    qRegisterMetaType<const float *>("const float *");
+    qRegisterMetaType<size_t>("size_t");
+    backend->setDataCallback([this](const float *left_channel, const float *right_channel, size_t sample_count, int channels)
     {
-        if (pa_context_get_state(c) == pa_context_state::PA_CONTEXT_READY)
-        {
-            Visual_PulseAudio_Chart *pulseaudio_chart = static_cast<Visual_PulseAudio_Chart *>(userdata);
-            pulseaudio_chart->pa_start_monitor();
-        }
-    }, this);
+        QMetaObject::invokeMethod(this, "onAudioData", Qt::QueuedConnection,
+                                  Q_ARG(const float *, left_channel),
+                                  Q_ARG(const float *, right_channel),
+                                  Q_ARG(size_t, sample_count),
+                                  Q_ARG(int, channels));
+    });
+
+    backend->initialize();
+
+    backend->startCapture(get_input);
 }
 void Visual_PulseAudio_Chart::pa_delete()
 {
-    if (context)
+    if (backend)
     {
-        pa_context_disconnect(context);
-        pa_context_unref(context);
-        context = nullptr;
-    }
-    mainloop_api = nullptr;
-    if (mainloop)
-    {
-        pa_mainloop_free(mainloop);
-        mainloop = nullptr;
-    }
-    if (main_stream)
-    {
-        pa_stream_disconnect(main_stream);
-        pa_stream_unref(main_stream);
-        main_stream = nullptr;
+        backend->shutdown();
+        delete backend;
+        backend = nullptr;
     }
 }
 void Visual_PulseAudio_Chart::pa_start_monitor()
 {
-    input_name = nullptr;
-    output_name = nullptr;
-    pa_operation *op0 = pa_context_get_server_info(context, [](pa_context *c, const pa_server_info *i, void *userdata)
+    if (backend)
     {
-        if (!i)
+        backend->startCapture(get_input);
+    }
+}
+void Visual_PulseAudio_Chart::set_backend(bool use_pulseaudio)
+{
+    pulseaudio_action->setChecked(use_pulseaudio);
+    alsa_action->setChecked(!use_pulseaudio);
+
+    if (backend)
+    {
+        if (use_pulseaudio + 1 == backend->backend_id)
         {
             return;
         }
-        Visual_PulseAudio_Chart *pulseaudio_chart = static_cast<Visual_PulseAudio_Chart *>(userdata);
-        pulseaudio_chart->input_spec = i->sample_spec;
-        pulseaudio_chart->output_spec = i->sample_spec;
-        pa_operation *op1 = pa_context_get_sink_info_by_name(c, i->default_sink_name, [](pa_context *c, const pa_sink_info *i, int eol, void *userdata)
-        {
-            (void)c;
-            if (eol)
-            {
-                return;
-            }
-            if (!i)
-            {
-                return;
-            }
-            Visual_PulseAudio_Chart *pulseaudio_chart = static_cast<Visual_PulseAudio_Chart *>(userdata);
-            pulseaudio_chart->output_spec = i->sample_spec;
-            pulseaudio_chart->output_name = const_cast<char *>(i->monitor_source_name);
-            pulseaudio_chart->pa_start_main_finished(Stream_Type::Output);
-        }, userdata);
-        if (op1) pa_operation_unref(op1);
-        pa_operation *op2 = pa_context_get_source_info_by_name(c, i->default_source_name, [](pa_context *c, const pa_source_info *i, int eol, void *userdata)
-        {
-            (void)c;
-            if (eol)
-            {
-                return;
-            }
-            if (!i)
-            {
-                return;
-            }
-            Visual_PulseAudio_Chart *pulseaudio_chart = static_cast<Visual_PulseAudio_Chart *>(userdata);
-            pulseaudio_chart->input_spec = i->sample_spec;
-            pulseaudio_chart->input_name = const_cast<char *>(i->monitor_of_sink_name);
-            pulseaudio_chart->pa_start_main_finished(Stream_Type::Input);
-        }, userdata);
-        if (op2) pa_operation_unref(op2);
-    }, this);
-    if (op0) pa_operation_unref(op0);
-}
-void Visual_PulseAudio_Chart::pa_start_main_finished(Stream_Type type)
-{
-    pa_buffer_attr buffer_attr;
-    buffer_attr.maxlength = static_cast<uint32_t>(-1);
-    buffer_attr.tlength = static_cast<uint32_t>(-1);
-    buffer_attr.prebuf = static_cast<uint32_t>(-1);
-    buffer_attr.minreq = static_cast<uint32_t>(-1);
-    buffer_attr.fragsize = static_cast<uint32_t>(-1);
-    if (type == Stream_Type::Input && get_input)
-    {
-        if (main_stream)
-        {
-            pa_stream_disconnect(main_stream);
-            pa_stream_unref(main_stream);
-        }
-        main_stream = pa_stream_new(context, "Easy_Desktop_Mic_Stream", &input_spec, nullptr);
-        pa_stream_set_state_callback(main_stream, nullptr, nullptr);
-        pa_stream_set_read_callback(main_stream, stream_main_read_callback, this);
-        pa_stream_connect_record(main_stream, input_name, &buffer_attr, PA_STREAM_NOFLAGS);
-    }
-    else if (type == Stream_Type::Output && !get_input)
-    {
-        if (!output_name) return;
-        if (main_stream)
-        {
-            pa_stream_disconnect(main_stream);
-            pa_stream_unref(main_stream);
-        }
-        main_stream = pa_stream_new(context, "Easy_Desktop_Monitor_Stream", &output_spec, nullptr);
-        pa_stream_set_state_callback(main_stream, nullptr, nullptr);
-        pa_stream_set_read_callback(main_stream, stream_main_read_callback, this);
-        pa_stream_connect_record(main_stream, output_name, &buffer_attr, PA_STREAM_NOFLAGS);
-    }
-}
-void Visual_PulseAudio_Chart::stream_main_read_callback(pa_stream *p, size_t nbytes, void *userdata)
-{
-    Visual_PulseAudio_Chart *pulseaudio_chart = static_cast<Visual_PulseAudio_Chart *>(userdata);
-    if (pulseaudio_chart->connecting) pulseaudio_chart->connecting = false;
-    if (pulseaudio_chart->pa_now_process >= pulseaudio_chart->pa_can_process)
-    {
-        const void *buffer;
-        pa_stream_peek(p, &buffer, &nbytes);
-        pa_stream_drop(p);
-        return;
-    }
-    const void *buffer;
-    pa_stream_peek(p, &buffer, &nbytes);
-    if (buffer == nullptr && nbytes == 0) return;
-    if (buffer == nullptr)
-    {
-        pa_stream_drop(p);
-        return;
-    }
-    const pa_stream_state_t state = pa_stream_get_state(p);
-    if (state != PA_STREAM_READY)
-    {
-        pa_stream_drop(p);
-        return;
-    }
-    const pa_sample_spec *spec = pa_stream_get_sample_spec(p);
-    size_t sample_count = 0;
-    uint8_t channels;
-    channels = spec->channels;
-    size_t samples = nbytes / pa_frame_size(spec);
-    float left_channel[1024];
-    float right_channel[1024];
-    if (channels == 0)
-    {
-        samples = 0;
-        channels = 1;
-    }
-    switch (spec->format)
-    {
-    case PA_SAMPLE_S16LE:
-    {
-        const int16_t *samples_ptr = static_cast<const int16_t *>(buffer);
-        size_t sample_index = 0;
-        // 提取声道
-        sample_count = samples / channels;
-        for (size_t i = 0; i < samples; i += channels)
-        {
-            if (sample_index >= 1024)
-            {
-                break;
-            }
-            if (channels >= 1)
-            {
-                left_channel[sample_index] = samples_ptr[i] / 32768.0f;
-            }
-            if (channels >= 2)
-            {
-                right_channel[sample_index] = samples_ptr[i + 1] / 32768.0f;
-            }
-            sample_index++;
-        }
-        break;
-    }
-    case PA_SAMPLE_FLOAT32LE:
-    {
-        const float *samples_ptr = static_cast<const float*>(buffer);
-        size_t sample_index = 0;
-        sample_count = samples / channels;
-        for (size_t i = 0; i < samples; i += channels)
-        {
-            if (sample_index >= 1024)
-            {
-                break;
-            }
-            if (channels >= 1)
-            {
-                left_channel[sample_index] = samples_ptr[i];
-            }
-            if (channels >= 2)
-            {
-                right_channel[sample_index] = samples_ptr[i + 1];
-            }
-            sample_index++;
-        }
-        break;
-    }
-    default:
-        break;
     }
 
-    // 处理数据
+    pa_delete();
 
-    if (sample_count >= 1024) sample_count = 1023;
-    bool can_use_peaks = pulseaudio_chart->use_peaks && pulseaudio_chart->left_min_series->chart() == pulseaudio_chart->chart;
+    if (use_pulseaudio)
+    {
+        backend = new PulseAudioBackend();
+    }
+    else
+    {
+        backend = new Alsa_Backend();
+    }
+
+    pa_init();
+
+}
+void Visual_PulseAudio_Chart::onAudioData(const float *left_channel, const float *right_channel, size_t sample_count, int channels)
+{
+    QMutexLocker locker(&dataMutex);
+    bool can_use_peaks = use_peaks && left_min_series->chart() == chart;
     if (can_use_peaks)
     {
-
         float left_peaks_min = 1.0f, right_peaks_min = 1.0f, left_peaks_max = -1.0f, right_peaks_max = -1.0f;
         for (size_t i = 0; i < sample_count; ++i)
         {
@@ -314,19 +183,17 @@ void Visual_PulseAudio_Chart::stream_main_read_callback(pa_stream *p, size_t nby
         if (std::isinf(left_peaks_max) || std::isnan(left_peaks_max) || std::isinf(right_peaks_max) || std::isnan(right_peaks_max) ||
                 std::isinf(left_peaks_min) || std::isnan(left_peaks_min) || std::isinf(right_peaks_min) || std::isnan(right_peaks_min))
         {
-            pa_stream_drop(p);
             return;
         }
         if (left_peaks_min >= 1.0f || right_peaks_min >= 1.0f || left_peaks_max <= -1.0f || right_peaks_max <= -1.0f ||
                 left_peaks_max >= 1.0f || right_peaks_max >= 1.0f || left_peaks_min <= -1.0f || right_peaks_min <= -1.0f)
         {
-            pa_stream_drop(p);
             return;
         }
-        pulseaudio_chart->left_data.push_back(left_peaks_max);
-        pulseaudio_chart->right_data.push_back(right_peaks_max);
-        pulseaudio_chart->left_min_data.push_back(left_peaks_min);
-        pulseaudio_chart->right_min_data.push_back(right_peaks_min);
+        left_data.push_back(left_peaks_max);
+        right_data.push_back(right_peaks_max);
+        left_min_data.push_back(left_peaks_min);
+        right_min_data.push_back(right_peaks_min);
     }
     else
     {
@@ -347,15 +214,14 @@ void Visual_PulseAudio_Chart::stream_main_read_callback(pa_stream *p, size_t nby
         const float silence_threshold = 1e-6f; // -120 dB
         if (left_rms < silence_threshold) left_rms = silence_threshold;
         if (right_rms < silence_threshold) right_rms = silence_threshold;
-        if (pulseaudio_chart->use_rms)
+        if (use_rms)
         {
             if (std::isinf(left_rms) || std::isnan(left_rms) || std::isinf(right_rms) || std::isnan(right_rms))
             {
-                pa_stream_drop(p);
                 return;
             }
-            pulseaudio_chart->left_data.push_back(left_rms);
-            pulseaudio_chart->right_data.push_back(right_rms);
+            left_data.push_back(left_rms);
+            right_data.push_back(right_rms);
         }
         else
         {
@@ -363,26 +229,28 @@ void Visual_PulseAudio_Chart::stream_main_read_callback(pa_stream *p, size_t nby
             float right_db = 20 * log10f(right_rms);
             if (std::isinf(left_db) || std::isnan(left_db) || std::isinf(right_db) || std::isnan(right_db))
             {
-                pa_stream_drop(p);
                 return;
             }
-            pulseaudio_chart->left_data.push_back(left_db);
-            pulseaudio_chart->right_data.push_back(right_db);
+            left_data.push_back(left_db);
+            right_data.push_back(right_db);
         }
     }
-    pulseaudio_chart->pa_now_process++;
-    pulseaudio_chart->left_data.removeFirst();
-    pulseaudio_chart->right_data.removeFirst();
+    if(backend) backend->pa_now_process++;
+    left_data.removeFirst();
+    right_data.removeFirst();
     if (can_use_peaks)
     {
-        pulseaudio_chart->left_min_data.removeFirst();
-        pulseaudio_chart->right_min_data.removeFirst();
+        left_min_data.removeFirst();
+        right_min_data.removeFirst();
     }
-    pa_stream_drop(p);
 }
 void Visual_PulseAudio_Chart::pa_update()
 {
-    if (connecting)
+    if(!backend)
+    {
+        return;
+    }
+    if (backend->connecting)
     {
         pa_timer->setInterval(10);
     }
@@ -390,8 +258,9 @@ void Visual_PulseAudio_Chart::pa_update()
     {
         pa_timer->setInterval(update_time);
     }
-    pa_now_process = 0;
-    if (mainloop) pa_mainloop_iterate(mainloop, 0, nullptr);//与前chart逻辑不同,滞后,多数据更新
+    backend->pa_now_process = 0;
+    backend->timer_update();
+
     if (left_data.size() == 0)
     {
         return;
@@ -512,33 +381,37 @@ void Visual_PulseAudio_Chart::update_data_size()
 }
 void Visual_PulseAudio_Chart::save(QSettings *settings)
 {
-    Basic_Widget::save(settings);
-    settings->setValue("update_time", update_time);
-    settings->setValue("use_rms", use_rms);
-    settings->setValue("use_peaks", use_peaks);
-    settings->setValue("get_input", get_input);
-    settings->setValue("pa_can_process", pa_can_process);
-    settings->setValue("vector_long", vector_long);
-    settings->setValue("line1_color", line1_color.rgba());
-    settings->setValue("line2_color", line2_color.rgba());
-    settings->setValue("line3_color", line3_color.rgba());
-    settings->setValue("line4_color", line4_color.rgba());
+    Visual_Basic_Chart::save(settings);
+    if (update_time != 100) settings->setValue("update_time", update_time);
+    if (use_rms != true) settings->setValue("use_rms", use_rms);
+    if (use_peaks != false) settings->setValue("use_peaks", use_peaks);
+    if (get_input != false) settings->setValue("get_input", get_input);
+    if (backend ? backend->pa_can_process : 2 != 2) settings->setValue("pa_can_process", backend ? backend->pa_can_process : 2);
+    if (vector_long != 120) settings->setValue("vector_long", vector_long);
+    if (line1_color.rgba() != QColor(255, 0, 0, 255).rgba()) settings->setValue("line1_color", line1_color.rgba());
+    if (line2_color.rgba() != QColor(0, 0, 255, 255).rgba()) settings->setValue("line2_color", line2_color.rgba());
+    if (line3_color.rgba() != QColor(255, 176, 176, 255).rgba()) settings->setValue("line3_color", line3_color.rgba());
+    if (line4_color.rgba() != QColor(72, 226, 237, 255).rgba()) settings->setValue("line4_color", line4_color.rgba());
     settings->setValue("font", font);
+    if (pulseaudio_action->isChecked() != true) settings->setValue("pulseaudio_backend", pulseaudio_action->isChecked());
 }
 void Visual_PulseAudio_Chart::load(QSettings *settings)
 {
-    Basic_Widget::load(settings);
+    Visual_Basic_Chart::load(settings);
     update_time = settings->value("update_time", 100).toInt();
     vector_long = settings->value("vector_long", 120).toInt();
     use_rms = settings->value("use_rms", true).toBool();
     use_peaks = settings->value("use_peaks", false).toBool();
     get_input = settings->value("get_input", false).toBool();
-    pa_can_process = settings->value("pa_can_process", 2).toInt();
+    if (backend) backend->pa_can_process = settings->value("pa_can_process", 2).toInt();
     line1_color = QColor::fromRgba(settings->value("line1_color", QColor(255, 0, 0, 255).rgba()).toUInt());
     line2_color = QColor::fromRgba(settings->value("line2_color", QColor(0, 0, 255, 255).rgba()).toUInt());
     line3_color = QColor::fromRgba(settings->value("line3_color", QColor(255, 176, 176, 255).rgba()).toUInt());
     line4_color = QColor::fromRgba(settings->value("line4_color", QColor(72, 226, 237, 255).rgba()).toUInt());
     font = settings->value("text_font", QFontDatabase::systemFont(QFontDatabase::FixedFont)).value<QFont>();
+
+    set_backend(settings->value("pulseaudio_backend", true).toBool());
+
     series->setColor(line1_color);
     sec_series->setColor(line2_color);
     axisX->setLabelsFont(font);
@@ -547,9 +420,9 @@ void Visual_PulseAudio_Chart::load(QSettings *settings)
     pa_start_monitor();
     if (use_peaks)
     {
-        use_rms_action->setIconVisibleInMenu(false);
-        use_dB_action->setIconVisibleInMenu(false);
-        use_peaks_action->setIconVisibleInMenu(true);
+        use_rms_action->setChecked(false);
+        use_dB_action->setChecked(false);
+        use_peaks_action->setChecked(true);
         left_min_series->show();
         right_min_series->show();
     }
@@ -561,27 +434,27 @@ void Visual_PulseAudio_Chart::load(QSettings *settings)
         right_min_data.clear();
         if (use_rms)
         {
-            use_rms_action->setIconVisibleInMenu(true);
-            use_dB_action->setIconVisibleInMenu(false);
-            use_peaks_action->setIconVisibleInMenu(false);
+            use_rms_action->setChecked(true);
+            use_dB_action->setChecked(false);
+            use_peaks_action->setChecked(false);
         }
         else
         {
-            use_rms_action->setIconVisibleInMenu(false);
-            use_dB_action->setIconVisibleInMenu(true);
-            use_peaks_action->setIconVisibleInMenu(false);
+            use_rms_action->setChecked(false);
+            use_dB_action->setChecked(true);
+            use_peaks_action->setChecked(false);
         }
     }
 
     if (get_input)
     {
-        input_action->setIconVisibleInMenu(true);
-        output_action->setIconVisibleInMenu(false);
+        input_action->setChecked(true);
+        output_action->setChecked(false);
     }
     else
     {
-        input_action->setIconVisibleInMenu(false);
-        output_action->setIconVisibleInMenu(true);
+        input_action->setChecked(false);
+        output_action->setChecked(true);
     }
 }
 void Visual_PulseAudio_Chart::contextMenuEvent(QContextMenuEvent *event)
@@ -597,31 +470,28 @@ void Visual_PulseAudio_Chart::contextMenuEvent(QContextMenuEvent *event)
     }
     else if (know_what == set_update_time)
     {
-        bool ok = false;
-        int time = QInputDialog::getInt(nullptr, tr("获取数值"), tr("侦测间隔(ms)"), update_time, 1, 2147483647, 100, &ok);
-        if (!ok)
+        Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取侦测间隔", "侦测间隔(ms)", staticMetaObject.className()}, {tr("获取数值"), tr("获取侦测间隔"), tr("侦测间隔(ms)")},
+        {1, update_time, 100, 2147483647}, [this](int time)
         {
-            return;
-        }
-        update_time = time;
+            update_time = time;
+            pa_timer->setInterval(update_time);
+        }, nullptr);
     }
     else if (know_what == set_vector_long)
     {
-        bool ok = false;
-        int time = QInputDialog::getInt(nullptr, tr("获取数值"), tr("数据点数量"), vector_long, 1, 2147483647, 10, &ok);
-        if (!ok)
+        Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取数据点数量", "数据点数量", staticMetaObject.className()}, {tr("获取数值"), tr("获取数据点数量"), tr("数据点数量")},
+        {1, vector_long, 10, 2147483647}, [this](int time)
         {
-            return;
-        }
-        vector_long = time;
+            vector_long = time;
+        }, nullptr);
     }
     else if (know_what == use_rms_action)
     {
         use_rms = true;
         use_peaks = false;
-        use_rms_action->setIconVisibleInMenu(true);
-        use_dB_action->setIconVisibleInMenu(false);
-        use_peaks_action->setIconVisibleInMenu(false);
+        use_rms_action->setChecked(true);
+        use_dB_action->setChecked(false);
+        use_peaks_action->setChecked(false);
         left_min_data.clear();
         right_min_data.clear();
         left_min_series->hide();
@@ -631,9 +501,9 @@ void Visual_PulseAudio_Chart::contextMenuEvent(QContextMenuEvent *event)
     {
         use_rms = false;
         use_peaks = false;
-        use_rms_action->setIconVisibleInMenu(false);
-        use_dB_action->setIconVisibleInMenu(true);
-        use_peaks_action->setIconVisibleInMenu(false);
+        use_rms_action->setChecked(false);
+        use_dB_action->setChecked(true);
+        use_peaks_action->setChecked(false);
         left_min_data.clear();
         right_min_data.clear();
         left_min_series->hide();
@@ -642,9 +512,9 @@ void Visual_PulseAudio_Chart::contextMenuEvent(QContextMenuEvent *event)
     else if (know_what == use_peaks_action)
     {
         use_peaks = true;
-        use_rms_action->setIconVisibleInMenu(false);
-        use_dB_action->setIconVisibleInMenu(false);
-        use_peaks_action->setIconVisibleInMenu(true);
+        use_rms_action->setChecked(false);
+        use_dB_action->setChecked(false);
+        use_peaks_action->setChecked(true);
         left_min_series->show();
         right_min_series->show();
     }
@@ -652,90 +522,61 @@ void Visual_PulseAudio_Chart::contextMenuEvent(QContextMenuEvent *event)
     {
         get_input = false;
         pa_start_monitor();
-        input_action->setIconVisibleInMenu(false);
-        output_action->setIconVisibleInMenu(true);
+        input_action->setChecked(false);
+        output_action->setChecked(true);
     }
     else if (know_what == input_action)
     {
         get_input = true;
         pa_start_monitor();
-        input_action->setIconVisibleInMenu(true);
-        output_action->setIconVisibleInMenu(false);
+        input_action->setChecked(true);
+        output_action->setChecked(false);
+    }
+    else if (know_what == pulseaudio_action)
+    {
+        set_backend(true);
+    }
+    else if (know_what == alsa_action)
+    {
+        set_backend(false);
     }
     else if (know_what == set_max_can_process)
     {
-        bool ok = false;
-        int time = QInputDialog::getInt(nullptr, tr("获取数值"), tr("数据点数量"), pa_can_process, 1, 1024, 1, &ok);
-        if (!ok)
+        if (!backend) return;
+        Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取单次数据点数", "数据点数量", staticMetaObject.className()}, {tr("获取数值"), tr("获取单次数据点数"), tr("数据点数量")},
+        {1, backend->pa_can_process, 1, 1024}, [this](int time)
         {
-            return;
-        }
-        pa_can_process = time;
+            backend->pa_can_process = time;
+        }, nullptr);
     }
     else if (know_what == set_text_font)
     {
-        bool ok = false;
-        QFont g_font = QFontDialog::getFont(&ok, font, nullptr);
-        if (!ok)
+        Double_Font_Dialog::showDialog(nullptr, font, [this](QFont g_font)
         {
-            return;
-        }
-        font = g_font;
-        axisX->setLabelsFont(font);
-        axisY->setLabelsFont(font);
-
+            font = g_font;
+            axisX->setLabelsFont(font);
+            axisY->setLabelsFont(font);
+        }, nullptr);
     }
     else if (know_what == set_line_color)
     {
-        QMessageBox::information(nullptr, tr("设置左声道峰值颜色"), tr("设置左声道峰值颜色"));
-        QColorDialog colorDialog;
-        colorDialog.setOption(QColorDialog::ShowAlphaChannel);
-        colorDialog.setCurrentColor(line1_color);
-        colorDialog.setParent(nullptr);
-        colorDialog.setWindowTitle(tr("获取颜色"));
-        if (colorDialog.exec() != QDialog::Accepted)
+        Audio_Wave_Color_Dialog::showDialog(nullptr, line1_color, line2_color, line3_color, line4_color, use_peaks,
+        [this](QColor m_line1_color, QColor m_line2_color, QColor m_line3_color, QColor m_line4_color)
         {
-            return;
-        }
-        line1_color = colorDialog.currentColor();
-        series->setColor(line1_color);
-        QMessageBox::information(nullptr, tr("设置右声道峰值颜色"), tr("设置右声道峰值颜色"));
-        colorDialog.setOption(QColorDialog::ShowAlphaChannel);
-        colorDialog.setCurrentColor(line2_color);
-        colorDialog.setParent(nullptr);
-        colorDialog.setWindowTitle(tr("获取颜色"));
-        if (colorDialog.exec() != QDialog::Accepted)
-        {
-            return;
-        }
-        line2_color = colorDialog.currentColor();
-        sec_series->setColor(line2_color);
-        if (use_peaks)
-        {
-            QMessageBox::information(nullptr, tr("设置左声道谷值颜色"), tr("设置左声道谷值颜色"));
-            QColorDialog colorDialog;
-            colorDialog.setOption(QColorDialog::ShowAlphaChannel);
-            colorDialog.setCurrentColor(line3_color);
-            colorDialog.setParent(nullptr);
-            colorDialog.setWindowTitle(tr("获取颜色"));
-            if (colorDialog.exec() != QDialog::Accepted)
-            {
-                return;
-            }
-            line3_color = colorDialog.currentColor();
+            line1_color = m_line1_color;
+            line2_color = m_line2_color;
+            line3_color = m_line3_color;
+            line4_color = m_line4_color;
+
+            series->setColor(line1_color);
+            sec_series->setColor(line2_color);
             left_min_series->setColor(line3_color);
-            QMessageBox::information(nullptr, tr("设置右声道谷值颜色"), tr("设置右声道谷值颜色"));
-            colorDialog.setOption(QColorDialog::ShowAlphaChannel);
-            colorDialog.setCurrentColor(line4_color);
-            colorDialog.setParent(nullptr);
-            colorDialog.setWindowTitle(tr("获取颜色"));
-            if (colorDialog.exec() != QDialog::Accepted)
-            {
-                return;
-            }
-            line4_color = colorDialog.currentColor();
             right_min_series->setColor(line4_color);
-        }
+        }, nullptr);
+    }
+    else if (know_what == visual_chart_set)
+    {
+        Visual_Chart_Settings_Dialog::showDialog(this, dialog_settings, [this](){update_chart_style();}, nullptr);
     }
     else
     {

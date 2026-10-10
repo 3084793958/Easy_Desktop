@@ -1,5 +1,5 @@
 #include "visual_chartview.h"
-
+#include <QMouseEvent>
 Visual_ChartView::Visual_ChartView(QWidget *parent)
     : QWidget(parent)
 {
@@ -43,4 +43,38 @@ void Visual_ChartView::paintEvent(QPaintEvent *event)
     {
         painter.fillRect(rect(), Qt::transparent);
     }
+}
+void Visual_ChartView::mousePressEvent(QMouseEvent *event)
+{
+    if (!m_chart)
+    {
+        return;
+    }
+
+    int seriesIndex = -1;
+    if (m_chart->hitTest(event->pos(), seriesIndex))
+    {
+        Visual_QLineSeries *clickedSeries = m_chart->seriesAt(seriesIndex);
+        if (clickedSeries)
+        {
+            if (m_chart->focusSeries() == clickedSeries)
+            {
+                m_chart->setFocusSeries(nullptr);
+            }
+            else
+            {
+                m_chart->setFocusSeries(clickedSeries);
+            }
+        }
+        else
+        {
+            m_chart->setFocusSeries(nullptr);
+        }
+    }
+    else
+    {
+        m_chart->setFocusSeries(nullptr);
+    }
+    update();
+    QWidget::mousePressEvent(event);
 }

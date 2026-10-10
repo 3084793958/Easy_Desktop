@@ -1,20 +1,19 @@
 #ifndef VISUAL_NET_CHART_H
 #define VISUAL_NET_CHART_H
 #include "visual_basic_chart.h"
-
+#include <QTimer>
+#include <QFontDatabase>
 class Visual_NET_Chart : public Visual_Basic_Chart
 {
     Q_OBJECT
 public:
-    explicit Visual_NET_Chart(QWidget *parent = nullptr);
+    explicit Visual_NET_Chart(QWidget *parent = nullptr, bool old_style = false);
     ~Visual_NET_Chart();
     QList<Visual_NET_Chart *> *visual_net_chart_list;
     virtual void save(QSettings *settings);
     virtual void load(QSettings *settings);
-    virtual void set_icon(QString checked_icon_path);
 private:
     Visual_QLineSeries *sec_series = new Visual_QLineSeries(this);
-    void get_net_data();
     unsigned long long last_Tra = 0, last_Rec = 0;
     unsigned long long new_Tra = 0, new_Rec = 0;
     QVector<double> Tra_data_vec;
@@ -37,6 +36,9 @@ private:
     QAction *unsame_axis = new Trans_Action(tr("非等差轴"), "非等差轴", this->metaObject()->className(), this);
     QAction *set_text_font = new Trans_Action(tr("设置字体"), "设置字体", this->metaObject()->className(), this);
     QAction *set_line_color = new Trans_Action(tr("设置折线颜色"), "设置折线颜色", this->metaObject()->className(), this);
+
+    QAction *visual_chart_set = new Trans_Action(tr("图表设置"), "图表设置", this->metaObject()->className(), this);
+
     QMenu *menu = new QMenu(this);
     void contextMenuEvent(QContextMenuEvent *event);
     void timeout_slot();

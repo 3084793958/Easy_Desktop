@@ -3,6 +3,11 @@
 #include "basic_widget.h"
 #include <QTextEdit>
 #include <QStatusBar>
+#include "core/nostylecontrol/no_style_lineedit.h"
+#include <QFontDatabase>
+#include <QSet>
+#include "core/dialog/textedit_appearance_dialog.h"
+#include "core/module/textedit/mark_rule_highlighter.h"
 class Basic_TextEdit;
 class SearchBar : public QWidget
 {
@@ -14,6 +19,17 @@ public:
     QString findText() const;
     QString replaceText() const;
     void setfindText(QString &text);
+    void update_stylesheet();
+public:
+    int    btn_radius              = 10                      ;
+    QColor btn_text_color          = QColor(240, 240, 240)   ;
+    QColor btn_disabled_text_color = QColor(128, 128, 128)   ;
+    QColor btn_color               = QColor(60, 60, 60)      ;
+    QColor btn_hover_color         = QColor(80, 80, 80)      ;
+    QColor btn_pressed_color       = QColor(44, 123, 182)    ;
+    QColor lineEdit_hover_color    = QColor(0, 170, 255, 255);
+    int    hover_border            = 1                       ;
+    QColor lineEdit_text_color     = QColor(240, 240, 240)   ;
 signals:
     void findNext();
     void findPrevious();
@@ -27,9 +43,13 @@ private slots:
 protected:
     void keyPressEvent(QKeyEvent *event) override;
 private:
-    Basic_TextEdit *m_editor;
-    QLineEdit *m_findEdit = new QLineEdit(this);
-    QLineEdit *m_replaceEdit = new QLineEdit(this);
+    Basic_TextEdit *m_editor = nullptr;
+    QLineEdit *m_findEdit = new No_Style_LineEdit(this);
+    QLineEdit *m_replaceEdit = new No_Style_LineEdit(this);
+
+    QLabel *findLabel = new Trans_Label(tr("查找:"), "查找:", this->metaObject()->className(), this);
+    QLabel *replaceLabel = new Trans_Label(tr("替换为:"), "替换为:", this->metaObject()->className(), this);
+
     QPushButton *m_prevBtn = new Trans_PushButton(tr("上一项"), "上一项", this->metaObject()->className(), this);
     QPushButton *m_nextBtn = new Trans_PushButton(tr("下一项"), "下一项", this->metaObject()->className(), this);
     QPushButton *m_replaceBtn = new Trans_PushButton(tr("替换"), "替换", this->metaObject()->className(), this);
@@ -43,11 +63,15 @@ class Basic_TextEdit : public QTextEdit
     Q_OBJECT
 public:
     explicit Basic_TextEdit(QWidget *parent);
-    virtual void H_save(QSettings *settings, QString Token);
-    virtual void H_load(QSettings *settings, QString Token);
+    void H_save(QSettings *settings, QString Token, bool no_text = false);
+    void H_load(QSettings *settings, QString Token, bool no_text = false);
     void H_save_no_text(QSettings *settings, QString Token);
     void H_load_no_text(QSettings *settings, QString Token);
-    void set_icon(QString checked_icon_path);
+    void reset_Cursor_Format();
+    void set_Basic_Font(QFont font);
+    void force_use_basic_format();
+    void clear_marks();
+
 signals:
     void window_contextmenu(QPoint pos);
 private:
@@ -64,6 +88,8 @@ private:
     QAction *format_set_background_color = new Trans_Action(tr("设置背景颜色"), "设置背景颜色", this->metaObject()->className(), this);
     QAction *set_font_I = new Trans_Action(tr("斜体"), "斜体", this->metaObject()->className(), this);
     QAction *set_font_B = new Trans_Action(tr("粗体"), "粗体", this->metaObject()->className(), this);
+    QAction *set_font_UnderLine = new Trans_Action(tr("下划线"), "下划线", this->metaObject()->className(), this);
+    QAction *set_font_strikeOut = new Trans_Action(tr("删除线"), "删除线", this->metaObject()->className(), this);
 
     QMenu *set_control_menu = new Trans_Menu(tr("设置控件"), "设置控件", this->metaObject()->className(), this);
     QAction *set_image_size_action = new Trans_Action(tr("修改图片大小"), "修改图片大小", this->metaObject()->className(), this);
@@ -88,22 +114,34 @@ private:
     QMenu *set_show_line_pos_menu = new Trans_Menu(tr("设置行数区位置"), "设置行数区位置", this->metaObject()->className(), this);
     QAction *set_show_line_pos_left_action = new Trans_Action(tr("左"), "左", this->metaObject()->className(), this);
     QAction *set_show_line_pos_right_action = new Trans_Action(tr("右"), "右", this->metaObject()->className(), this);
-    QAction *set_show_line_text_color_action = new Trans_Action(tr("设置行数区文字颜色"), "设置行数区文字颜色", this->metaObject()->className(), this);
-    QAction *set_show_line_mark_color_action = new Trans_Action(tr("设置行标注颜色"), "设置行标注颜色", this->metaObject()->className(), this);
     QAction *set_show_status_bar = new Trans_Action(tr("显示状态栏"), "显示状态栏", this->metaObject()->className(), this);
-    QAction *set_show_status_bar_text_color = new Trans_Action(tr("设置状态栏字体颜色"), "设置状态栏字体颜色", this->metaObject()->className(), this);
-    QAction *set_selection_color = new Trans_Action(tr("设置Alt列选择颜色"), "设置Alt列选择颜色", this->metaObject()->className(), this);
-    QAction *set_search_color = new Trans_Action(tr("设置查找与替换颜色[非选中]"), "设置查找与替换颜色[非选中]", this->metaObject()->className(), this);
-    QAction *set_search_select_color = new Trans_Action(tr("设置查找与替换颜色[选中]"), "设置查找与替换颜色[选中]", this->metaObject()->className(), this);
+
+    QAction *set_control_style_action = new Trans_Action(tr("设置控件外观"), "设置控件外观", this->metaObject()->className(), this);
+    QAction *set_doc_appearance_action = new Trans_Action(tr("设置文档外观"), "设置文档外观", this->metaObject()->className(), this);
+
+    QAction *set_basic_format_action = new Trans_Action(tr("设置基态格式"), "设置基态格式", this->metaObject()->className(), this);
+
+    QAction *force_use_basic_format_action = new Trans_Action(tr("强制应用基态格式"), "强制应用基态格式", this->metaObject()->className(), this);
+
 
     QAction *search_for_text_action = new Trans_Action(tr("查找与替换"), "查找与替换", this->metaObject()->className(), this);
     QAction *jump_to_line = new Trans_Action(tr("跳到行"), "跳到行", this->metaObject()->className(), this);
+
+    QMenu  *file_IO_control_menu = new Trans_Menu(tr("文件管理"), "文件管理", this->metaObject()->className(), this);
+    QAction *Input_file_action = new Trans_Action(tr("导入文件"), "导入文件", this->metaObject()->className(), this);
+    QAction *Output_file_action = new Trans_Action(tr("导出文件"), "导出文件", this->metaObject()->className(), this);
+
+    QMenu *mark_rule_menu = new Trans_Menu(tr("自动标记规则"), "自动标记规则", this->metaObject()->className(), this);
+    QAction *load_mark_rule_action = new Trans_Action(tr("加载标记规则"), "加载标记规则", this->metaObject()->className(), this);
+    QAction *clear_mark_rule_action = new Trans_Action(tr("清空标记规则"), "清空标记规则", this->metaObject()->className(), this);
+    QMenu *provide_mark_rule_menu = new Trans_Menu(tr("现成标记规则"), "现成标记规则", this->metaObject()->className(), this);
+    QAction *load_cpp11_mark_rule_action = new Trans_Action(tr("C++11标记规则(QC风格)"), "C++11标记规则(QC风格)", this->metaObject()->className(), this);
+    QAction *load_ini_mark_rule_action = new Trans_Action(tr("ini标记规则"), "ini标记规则", this->metaObject()->className(), this);
+
     QAction *window_control = new Trans_Action(tr("窗口控制菜单"), "窗口控制菜单", this->metaObject()->className(), this);
-    QTextCharFormat basic_format;
+    QTextCharFormat basic_format;//这个是记录用的
+    QTextCharFormat BTE_basic_format;
     QImage save_image;
-    QColor selection_color = QColor(0, 100, 255, 80);
-    QColor line_mark_color = QColor(255, 0, 0, 255);
-    QColor line_text_color = QColor(30, 30, 30, 255);
     bool lineArea_left = true;
     bool had_selected = false;
     void self_contextMenuEvent(const QPoint &pos);
@@ -135,10 +173,9 @@ private:
     QList<QTextCursor> m_matchCursors;
     void updateSearchHighlights();
     void mergeAndSetExtraSelections();
-    QColor search_color = QColor(255, 255, 0, 255);
-    QColor search_and_select_color = QColor(0, 129, 255, 255);
 public:
     void performSearch(bool moveToFirst = true);
+    void refreshSearchHighlights();
     void goToNextMatch();
     void goToPrevMatch();
     void replaceCurrentMatch();
@@ -165,7 +202,7 @@ private:
         void paintEvent(QPaintEvent *event) override;
         virtual void mouseReleaseEvent(QMouseEvent *event) override;
     private:
-        Basic_TextEdit *textEdit;
+        Basic_TextEdit *textEdit = nullptr;
     };
     friend class LineNumberArea;
 public:
@@ -181,10 +218,34 @@ private:
 private:
     QStatusBar *m_statusBar = new QStatusBar(this);
     QLabel *statusLabel = new QLabel(this);
-    QColor statusBar_text_color = QColor(30, 30, 30, 255);
 public:
     void updateStatusBar_style();
     void updateStatusBar();
+    void update_stylesheet();
+
+    // 文档外观(由外部读写,改后调用 update_stylesheet)
+    QColor doc_bg_color = QColor(255, 255, 255, 0);
+    int    doc_radius   = 5;
+private:
+    QColor selection_color         = QColor(0, 100, 255, 80);//Alt列选择颜色
+    QColor lineArea_bg_color       = QColor(240,240,240,100);//行数区背景色
+    int    lineArea_radius         = 10;//行数区圆角
+    QColor line_mark_color         = QColor(255, 0, 0, 255);//行标注颜色
+    QColor line_text_color         = QColor(30, 30, 30, 255);//行数区文字颜色
+    QColor search_color            = QColor(255, 255, 0, 255);//查找与替换颜色[非选中]
+    QColor search_and_select_color = QColor(0, 129, 255, 255);//查找与替换颜色[选中]
+    int    statusBar_radius        = 7;//状态栏圆角
+    QColor statusBar_text_color    = QColor(30, 30, 30, 255);//状态栏字体颜色
+    QColor statusBar_bg_color      = QColor(240,240,240,150);//状态栏背景色
+    char mm_padding[4];
+    QFont  control_Font            = QFontDatabase::systemFont(QFontDatabase::FixedFont);//控件字体
+
+    QColor current_line_text_color = QColor(0, 170, 255, 255);//行数区当前行文字颜色
+private:
+    Mark_Rule_Highlighter *m_mark_rule_highlighter = nullptr;
+public:
+    void load_mark_rules(const QString &path);
+    void clear_mark_rules();
 };
 class My_LineEdit : public Basic_Widget
 {
@@ -195,8 +256,6 @@ public:
     QList<My_LineEdit *> *my_lineedit_list;
     virtual void save(QSettings *settings);
     virtual void load(QSettings *settings);
-    virtual void set_icon(QString checked_icon_path);
-    void update_style(QColor theme_color, QColor theme_background_color, QColor theme_text_color, QColor select_text_color, QColor disabled_text_color, QString checked_icon_path);
 private:
     Basic_TextEdit *textEdit = new Basic_TextEdit(this->get_self());
 private:

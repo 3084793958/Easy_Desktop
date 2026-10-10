@@ -1,5 +1,10 @@
 #include "my_clock.h"
 #include <QTime>
+#include <QContextMenuEvent>
+#include <QColorDialog>
+#include "core/dialog/double_font_dialog.h"
+#include "core/dialog/single_int_dialog.h"
+#include <QFontDatabase>
 My_Clock::My_Clock(QWidget *parent)
     :Basic_Widget(parent)
 {
@@ -28,6 +33,11 @@ My_Clock::My_Clock(QWidget *parent)
 
 My_Clock::~My_Clock()
 {
+    if (clock_timer)
+    {
+        disconnect(clock_timer, &QTimer::timeout, this, nullptr);
+        clock_timer->stop();
+    }
     if (my_clock_list)
     {
         my_clock_list->removeOne(this);
@@ -43,13 +53,12 @@ void My_Clock::contextMenuEvent(QContextMenuEvent *event)
     QAction *know_what = menu->exec(mapToGlobal(event->pos()));
     if (know_what == set_outline)
     {
-        bool ok = false;
-        int new_out_line = QInputDialog::getInt(nullptr, tr("获取数值"), tr("输入描边大小:"), time_label->outlineWidth, 0, 2147483647, 1, &ok);
-        if (!ok)
+        Single_Int_Dialog::showDialog(nullptr, {"获取数值",  "获取描边大小", "输入描边大小:", staticMetaObject.className()}, {tr("获取数值"),  tr("获取描边大小"), tr("输入描边大小:")},
+        {0, time_label->outlineWidth, 1, 2147483647}, [this](int new_out_line)
         {
-            return;
-        }
-        time_label->outlineWidth = new_out_line;
+            time_label->outlineWidth = new_out_line;
+            time_label->update();
+        }, nullptr);
     }
     else if (know_what == set_outline_color)
     {
@@ -64,6 +73,7 @@ void My_Clock::contextMenuEvent(QContextMenuEvent *event)
         }
         QColor new_color = colorDialog.currentColor();
         time_label->outlineColor = new_color;
+        time_label->update();
     }
     else if (know_what == set_color)
     {
@@ -78,17 +88,16 @@ void My_Clock::contextMenuEvent(QContextMenuEvent *event)
         }
         QColor new_color = colorDialog.currentColor();
         time_label->text_color = new_color;
+        time_label->update();
     }
     else if (know_what == set_font)
     {
-        bool ok = false;
-        QFont font = QFontDialog::getFont(&ok, time_label->font(), nullptr);
-        if (!ok)
+        QFont font = time_label->font();
+        Double_Font_Dialog::showDialog(nullptr, font, [this](QFont font)
         {
-            return;
-        }
-        time_label->setFont(font);
-        My_Clock::auto_set_font_size();
+            time_label->setFont(font);
+            My_Clock::auto_set_font_size();
+        }, nullptr);
     }
     else
     {
@@ -127,8 +136,8 @@ void My_Clock::save(QSettings *settings)
 {
     Basic_Widget::save(settings);
     settings->setValue("out_line", time_label->outlineWidth);
-    settings->setValue("out_line_color", time_label->outlineColor.rgba());
-    settings->setValue("color", time_label->text_color.rgba());
+    if (time_label->outlineColor.rgba() != QColor(0, 0, 0, 255).rgba()) settings->setValue("out_line_color", time_label->outlineColor.rgba());
+    if (time_label->text_color.rgba() != QColor(255, 255, 255, 255).rgba()) settings->setValue("color", time_label->text_color.rgba());
     settings->setValue("font", time_label->font());
 }
 void My_Clock::load(QSettings *settings)

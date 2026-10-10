@@ -3,6 +3,7 @@
 #include "basic_widget.h"
 #include <QDateTime>
 #include "core/module/out_line_label.h"
+#include <QTimer>
 class My_Clock : public Basic_Widget
 {
     Q_OBJECT

@@ -10,5 +10,9 @@
         <file>base/empty.svg</file>
         <file>base/select.svg</file>
         <file>base/select_blue.svg</file>
+        <file>base/table.svg</file>
+        <file>base/tree.svg</file>
+        <file>base/cpp11_rules.json</file>
+        <file>base/ini_rules.ini</file>
     </qresource>
 </RCC>

@@ -1,18 +1,18 @@
 #ifndef VISUAL_RAM_CHART_H
 #define VISUAL_RAM_CHART_H
 #include "visual_basic_chart.h"
-
+#include <QTimer>
+#include <QFontDatabase>
 class Visual_RAM_Chart : public Visual_Basic_Chart
 {
     Q_OBJECT
 public:
-    explicit Visual_RAM_Chart(QWidget *parent = nullptr);
+    explicit Visual_RAM_Chart(QWidget *parent = nullptr, bool old_style = false);
     ~Visual_RAM_Chart();
     QList<Visual_RAM_Chart *> *visual_ram_chart_list;
     virtual void save(QSettings *settings);
     virtual void load(QSettings *settings);
 private:
-    void get_ram_data();
     double ram_data = 0.0;
     double swap_data = 0.0;
     QString ram_data_str = "";
@@ -39,6 +39,9 @@ private:
     QAction *all_channel = new Trans_Action(tr("我全都要"), "我全都要", this->metaObject()->className(), this);
     QAction *set_text_font = new Trans_Action(tr("设置字体"), "设置字体", this->metaObject()->className(), this);
     QAction *set_line_color = new Trans_Action(tr("设置折线颜色"), "设置折线颜色", this->metaObject()->className(), this);
+
+    QAction *visual_chart_set = new Trans_Action(tr("图表设置"), "图表设置", this->metaObject()->className(), this);
+
     QMenu *menu = new QMenu(this);
     void contextMenuEvent(QContextMenuEvent *event);
     void timeout_slot();

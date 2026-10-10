@@ -1,35 +1,30 @@
 #ifndef KEYSCAN_H
 #define KEYSCAN_H
-#include <QtWidgets>
-#include <iostream>
-#include <fstream>
-#include <X11/Xlib.h>
-#include <X11/Xlibint.h>
-#include <X11/extensions/record.h>
+
+#include <QThread>
+
+class QTimer;
+
 class keyScan : public QThread
 {
     Q_OBJECT
 public:
-    bool doing = true;
     explicit keyScan(QObject *parent = nullptr);
-    virtual ~keyScan();
+    virtual ~keyScan() override;
     void call_move(int mouse_x, int mouse_y);
     int signal_delta_time = 20;
+    void m_start();
+    void m_stop();
+    bool m_isRunning();
+
 signals:
     void mouse_move(int mouse_x, int mouse_y);
-private:
-    int last_mouse_x;
-    int last_mouse_y;
-    qint64 last_time;
-    Display *m_display;
-    XRecordRange *range;
-    XRecordContext m_context;
-    XRecordClientSpec clients;
+
 protected:
-    void run();
+    void run() override;
+
 private:
-    void registerd();
-    void unregister();
+    QTimer *m_timer = nullptr;
 };
 
 #endif // KEYSCAN_H

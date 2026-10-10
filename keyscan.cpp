@@ -1,69 +1,118 @@
 #include "keyscan.h"
-static void recordEventCallback(char *ptr, XRecordInterceptData *data);
+#include <QCursor>
+#include <QTimer>
+#include <QEventLoop>
+#include <chrono>
+#include <cmath>
+
 keyScan::keyScan(QObject *parent)
-    :QThread(parent)
-{
-    last_mouse_x = QCursor::pos().x();
-    last_mouse_y = QCursor::pos().y();
-    last_time = QDateTime::currentMSecsSinceEpoch();
-    registerd();
-}
+    : QThread(parent)
+{}
 keyScan::~keyScan()
 {
-    unregister();
-}
-void keyScan::registerd()
-{
-    Display *display = XOpenDisplay(nullptr);
-    clients = XRecordAllClients;
-    range = XRecordAllocRange();
-    memset(range, 0, sizeof(XRecordRange));
-    range->device_events.first = MotionNotify;
-    range->device_events.last = MotionNotify;//单一处理
-    m_context = XRecordCreateContext(display, 0, &clients, 1, &range, 1);
-    XFree(range);
-    XSync(display, False);
-    m_display = XOpenDisplay(nullptr);
-}
-void keyScan::run()
-{
-    if (!doing)
+    requestInterruption();
+    quit();
+    wait();
+
+    if (m_timer)
     {
-        return;
+        m_timer->deleteLater();
+        m_timer = nullptr;
     }
-    XRecordEnableContext(m_display, m_context, recordEventCallback, reinterpret_cast<XPointer>(this));//内存重新解释
 }
 void keyScan::call_move(int mouse_x, int mouse_y)
 {
-    if (abs(last_mouse_x - mouse_x) + abs(last_mouse_y - mouse_y) < 5)
+    static int last_mouse_x = 0;
+    static int last_mouse_y = 0;
+    static qint64 last_time = 0;
+
+    if (std::abs(last_mouse_x - mouse_x) + std::abs(last_mouse_y - mouse_y) < 5)
     {
         return;
     }
+
+    auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    if (now - last_time <= signal_delta_time)
+    {
+        return;
+    }
+
     last_mouse_x = mouse_x;
     last_mouse_y = mouse_y;
-    if (QDateTime::currentMSecsSinceEpoch() - last_time <= signal_delta_time)
-    {
-        return;
-    }
-    last_time = QDateTime::currentMSecsSinceEpoch();
+    last_time = now;
+
     emit mouse_move(mouse_x, mouse_y);
 }
-void recordEventCallback(char *ptr, XRecordInterceptData *data)
+void keyScan::m_start()
 {
-    if (data->category == XRecordFromServer)
+    if (m_timer)
     {
-        data->client_swapped = false;
-        xEvent *event = reinterpret_cast<xEvent *>(data->data);
-        reinterpret_cast<keyScan *>(ptr)->call_move(event->u.keyButtonPointer.rootX, event->u.keyButtonPointer.rootY);
+        QMetaObject::invokeMethod(m_timer, "start", Qt::QueuedConnection);
     }
-    XRecordFreeData(data);
 }
-void keyScan::unregister()
+void keyScan::m_stop()
 {
-    Display *display = XOpenDisplay(nullptr);
-    XRecordDisableContext(display, m_context);
-    XSync(display ,0);
-    wait();
-    XRecordFreeContext(display, m_context);
-    XCloseDisplay(m_display);
+    if (m_timer)
+    {
+        QMetaObject::invokeMethod(m_timer, "stop", Qt::QueuedConnection);
+    }
+}
+bool keyScan::m_isRunning()
+{
+    if (m_timer)
+    {
+        return m_timer->isActive();
+    }
+    return false;
+}
+void keyScan::run()
+{
+    if (!m_timer)
+    {
+        m_timer = new QTimer;
+    }
+    m_timer->setInterval(signal_delta_time / 2);
+
+    QEventLoop loop;
+    connect(this, &QThread::finished, &loop, &QEventLoop::quit);
+
+    bool moving = false;
+    QPoint lastPos = QCursor::pos();
+    qint64 lastMoveTime = 0;
+    qint64 lastEmitTime = 0;
+
+    QObject::connect(m_timer, &QTimer::timeout, [&]()
+    {
+        QPoint pos = QCursor::pos();
+        int dx = pos.x() - lastPos.x();
+        int dy = pos.y() - lastPos.y();
+        auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+
+        if (std::abs(dx) + std::abs(dy) < 5)
+        {
+            if (moving && (now - lastMoveTime > 300))
+            {
+                moving = false;
+                m_timer->setInterval(100);
+            }
+            return;
+        }
+
+        if (!moving)
+        {
+            moving = true;
+            m_timer->setInterval(signal_delta_time / 2);
+        }
+        lastMoveTime = now;
+        lastPos = pos;
+
+        if (now - lastEmitTime >= signal_delta_time)
+        {
+            lastEmitTime = now;
+            emit mouse_move(pos.x(), pos.y());
+        }
+    });
+
+    m_timer->start();
+    loop.exec();
 }

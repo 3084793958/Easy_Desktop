@@ -1,3 +1,4 @@
+#include "core/easy_desktop_version.h"
 #include "plugin_widget.h"
 
 #include "core/module/plugincontroller.h"
@@ -5,7 +6,19 @@
 #include "core/module/plugincontroller_v_2_0_0.h"
 #endif
 
-#include "core/tools/trans_sender.h"
+#include "core/tools/trans/trans_sender.h"
+
+#include "dialog/two_int_dialog.h"
+
+#include <QContextMenuEvent>
+#include <QFileDialog>
+#include "core/tools/my_x11_libs.h"
+#include "core/tools/my_linux_libs.h"
+#include "core/style/menustyle.h"
+
+#include "core/libraryload/loader_include.hpp"
+
+#include <QMessageBox>
 
 namespace CarrierType
 {
@@ -190,7 +203,7 @@ Plugin_Root::Plugin_Root(QWidget *parent)
         {
 #ifdef USE_DTK
             PluginsItemInterface_V_2_0_0 *plugin_interface = this->get_interface_V_2_0_0();
-            if (plugin_interface)
+            if (plugin_interface && is_Ext_plugin())
             {
                 if (plugin_interface->Plugin_Version >= P_Version{0, 0, 2})
                 {
@@ -202,7 +215,7 @@ Plugin_Root::Plugin_Root(QWidget *parent)
         else
         {
             PluginsItemInterface *plugin_interface = this->get_interface();
-            if (plugin_interface)
+            if (plugin_interface && is_Ext_plugin())
             {
                 if (plugin_interface->Plugin_Version >= P_Version{0, 0, 2})
                 {
@@ -210,6 +223,92 @@ Plugin_Root::Plugin_Root(QWidget *parent)
                 }
             }
         }
+    });
+
+    connect(loader_seek_sender, &P_Sender::sig_Send_Data, this, [this](QVariant var)
+    {
+        if (var.canConvert<QString>())
+        {
+            QString loader_name = var.toString();
+
+            if (loader_name == "Alsa_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Alsa_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Archive_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Archive_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Cairo_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Cairo_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Ffmpeg_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Ffmpeg_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Glib_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Glib_Loader::instance());
+                return;
+            }
+            else if (loader_name == "KF5_Loader")
+            {
+                loader_recive_sender->Send_Ptr(KF5_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Multimedia_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Multimedia_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Poppler_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Poppler_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Pulse_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Pulse_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Dbus_Loader")
+            {
+                loader_recive_sender->Send_Ptr(QDbus_Loader::instance());
+                return;
+            }
+            else if (loader_name == "QNetwork_Loader")
+            {
+                loader_recive_sender->Send_Ptr(QNetwork_Loader::instance());
+                return;
+            }
+            else if (loader_name == "QPdf_Loader")
+            {
+                loader_recive_sender->Send_Ptr(QPdf_Loader::instance());
+                return;
+            }
+            else if (loader_name == "QSvg_Loader")
+            {
+                loader_recive_sender->Send_Ptr(QSvg_Loader::instance());
+                return;
+            }
+            else if (loader_name == "Rsvg_Loader")
+            {
+                loader_recive_sender->Send_Ptr(Rsvg_Loader::instance());
+                return;
+            }
+            else if (loader_name == "X11_Loader")
+            {
+                loader_recive_sender->Send_Ptr(X11_Loader::instance());
+                return;
+            }
+        }
+
+        loader_recive_sender->Send_Ptr(nullptr);
     });
 }
 void Plugin_Root::click_call()
@@ -224,12 +323,7 @@ void Plugin_Root::click_call()
         {
             QString command = plugin_interface->itemCommand(plugin_itemKey);
             if (command.isNull() || command.isEmpty()) return;
-            QProcess process;
-            process.setProgram("/bin/bash");
-            process.setArguments(QStringList() << "-c" << command);
-            process.setStandardOutputFile("/dev/null");
-            process.setStandardErrorFile("/dev/null");
-            process.startDetached();
+            My_Linux_Libs::make_command(QString(), command);
         }
 #endif
     }
@@ -240,12 +334,7 @@ void Plugin_Root::click_call()
         {
             QString command = plugin_interface->itemCommand(plugin_itemKey);
             if (command.isNull() || command.isEmpty()) return;
-            QProcess process;
-            process.setProgram("/bin/bash");
-            process.setArguments(QStringList() << "-c" << command);
-            process.setStandardOutputFile("/dev/null");
-            process.setStandardErrorFile("/dev/null");
-            process.startDetached();
+            My_Linux_Libs::make_command(QString(), command);
         }
     }
 }
@@ -454,6 +543,49 @@ bool Plugin_Root::is_Ext_plugin()
     QJsonObject meta_obj = meta_value.toObject();
     return meta_obj.contains("Ext_Plugin");
 }
+bool Plugin_Root::is_dde_dock_plugin()
+{
+    QJsonObject root_obj = plugin_loader->metaData();
+    if (!root_obj.contains("MetaData")) return false;
+    QJsonValue meta_value = root_obj.value("MetaData");
+    if (!meta_value.isObject()) return false;
+    QJsonObject meta_obj = meta_value.toObject();
+    return meta_obj.contains("api");
+}
+bool Plugin_Root::is_tray_plugin_name(const QString &name)
+{
+    static const QStringList whitelist = {
+        QStringLiteral("tray"),
+        QStringLiteral("application-tray")
+    };
+    return whitelist.contains(name);
+}
+bool Plugin_Root::is_tray_plugin()
+{
+    if (has_been_closed)
+    {
+        return false;
+    }
+    if (isV_2_0_0_Plugin())
+    {
+#ifdef USE_DTK
+        PluginsItemInterface_V_2_0_0 *plugin_interface = this->get_interface_V_2_0_0();
+        if (plugin_interface)
+        {
+            return is_tray_plugin_name(plugin_interface->pluginName());
+        }
+#endif
+    }
+    else
+    {
+        PluginsItemInterface *plugin_interface = this->get_interface();
+        if (plugin_interface)
+        {
+            return is_tray_plugin_name(plugin_interface->pluginName());
+        }
+    }
+    return false;
+}
 bool Plugin_Root::Contains_Ext_Plugin(QString Ext_name, QString plugin_controller_name)
 {
     QStringList ext_list = Ext_name.split("|");
@@ -589,35 +721,41 @@ void Plugin_Root::close_plugin(bool force_remove)
 void Plugin_Root::set_now_page(int *m_now_page)
 {
     now_page = m_now_page;
+    if (item_carrier != nullptr)  item_carrier->set_now_page(m_now_page);
+    if (tips_carrier != nullptr)  tips_carrier->set_now_page(m_now_page);
+    if (popup_carrier != nullptr) popup_carrier->set_now_page(m_now_page);
 }
+
 void Plugin_Root::set_desktop_number(int *m_desktop_number)
 {
     desktop_number = m_desktop_number;
+    if (item_carrier != nullptr)  item_carrier->set_desktop_number(m_desktop_number);
+    if (tips_carrier != nullptr)  tips_carrier->set_desktop_number(m_desktop_number);
+    if (popup_carrier != nullptr) popup_carrier->set_desktop_number(m_desktop_number);
 }
+
 void Plugin_Root::set_basic_list(QList<QWidget *> *m_basic_list)
 {
     basic_list = m_basic_list;
+    if (item_carrier != nullptr)  item_carrier->set_basic_list(m_basic_list);
+    if (tips_carrier != nullptr)  tips_carrier->set_basic_list(m_basic_list);
+    if (popup_carrier != nullptr) popup_carrier->set_basic_list(m_basic_list);
 }
 void Plugin_Root::set_root_pos(QPoint pos)
 {
     root_pos = pos;
 }
+QWidget *Plugin_Root::get_desktop_parent() const
+{
+    return desktop_parent;
+}
 void Plugin_Root::call_update_plugin_carrier()
 {
     item_carrier->setParent(desktop_parent);
-    item_carrier->set_now_page(now_page);
-    item_carrier->set_desktop_number(desktop_number);
-    item_carrier->set_basic_list(basic_list);
     item_carrier->move(root_pos);
     tips_carrier->setParent(desktop_parent);
-    tips_carrier->set_now_page(now_page);
-    tips_carrier->set_desktop_number(desktop_number);
-    tips_carrier->set_basic_list(basic_list);
     tips_carrier->move(root_pos);
     popup_carrier->setParent(desktop_parent);
-    popup_carrier->set_now_page(now_page);
-    popup_carrier->set_desktop_number(desktop_number);
-    popup_carrier->set_basic_list(basic_list);
     popup_carrier->move(root_pos);
     item_carrier->call_to_show();
 }
@@ -629,8 +767,17 @@ void Plugin_Root::load_plugin(QString filepath)
     plugin_loader->setFileName(filepath);
     if (!plugin_loader->load())
     {
-        qDebug() << tr("插件导入失败:") << plugin_loader->errorString();
+        QMessageBox::critical(nullptr, tr("错误"), tr("插件导入失败:") + " " + plugin_loader->errorString());
         return;
+    }
+    if (!is_Ext_plugin() && !is_dde_dock_plugin())
+    {
+        QMessageBox::StandardButton name_ans = QMessageBox::question(nullptr, tr("是否加载"), filepath + "\n" + tr("该插件元数据不匹配,是否继续加载?"));
+        if (name_ans != QMessageBox::Yes)
+        {
+            plugin_loader->unload();
+            return;
+        }
     }
     QObject *pluginInstance = plugin_loader->instance();
     if (!pluginInstance)
@@ -682,6 +829,45 @@ void Plugin_Root::load_plugin(QString filepath)
                         this->tips_carrier->plugin_carrier_sending_data(plugin_interface);
                         plugin_interface->pluginGetSender(update_sender, send_data_sender);
                     }
+                    if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+                    {
+                        if (theme_color)
+                        {
+                            plugin_interface->update_style_V2(*theme_color,
+                                                              *theme_background_color,
+                                                              *theme_text_color,
+                                                              *select_text_color,
+                                                              *disabled_text_color,
+                                                              *checked_icon_path,
+                                                              *checked_and_selected_icon_path,
+                                                              *radius,
+                                                              *icon_size,
+                                                              *separator_color,
+                                                              *min_width,
+                                                              *on_blurring_type,
+                                                              *text_font,
+                                                              *menu_outline_color,
+                                                              *menu_outline_width,
+                                                              *blur_radius,
+                                                              *highlight_color);
+                        }
+                        plugin_interface->init_V_0_0_3({"Alsa_Loader",
+                                                        "Archive_Loader",
+                                                        "Cairo_Loader",
+                                                        "Ffmpeg_Loader",
+                                                        "Glib_Loader",
+                                                        "KF5_Loader",
+                                                        "Multimedia_Loader",
+                                                        "Poppler_Loader",
+                                                        "Pulse_Loader",
+                                                        "Dbus_Loader",
+                                                        "QNetwork_Loader",
+                                                        "QPdf_Loader",
+                                                        "QSvg_Loader",
+                                                        "Rsvg_Loader",
+                                                        "X11_Loader"}, loader_seek_sender, loader_recive_sender);
+                        plugin_interface->easy_desktop_version(Easy_Desktop_Version::easy_desktop_version(), Easy_Desktop_Version::AKA_name());
+                    }
                 }
             }
         }
@@ -704,6 +890,45 @@ void Plugin_Root::load_plugin(QString filepath)
                         this->popup_carrier->plugin_carrier_sending_data(plugin_interface_V_2_0_0);
                         this->tips_carrier->plugin_carrier_sending_data(plugin_interface_V_2_0_0);
                         plugin_interface_V_2_0_0->pluginGetSender(update_sender, send_data_sender);
+                    }
+                    if (plugin_interface_V_2_0_0->Plugin_Version >= P_Version{0, 0, 3})
+                    {
+                        if (theme_color)
+                        {
+                            plugin_interface_V_2_0_0->update_style_V2(*theme_color,
+                                                              *theme_background_color,
+                                                              *theme_text_color,
+                                                              *select_text_color,
+                                                              *disabled_text_color,
+                                                              *checked_icon_path,
+                                                              *checked_and_selected_icon_path,
+                                                              *radius,
+                                                              *icon_size,
+                                                              *separator_color,
+                                                              *min_width,
+                                                              *on_blurring_type,
+                                                              *text_font,
+                                                              *menu_outline_color,
+                                                              *menu_outline_width,
+                                                              *blur_radius,
+                                                              *highlight_color);
+                        }
+                        plugin_interface_V_2_0_0->init_V_0_0_3({"Alsa_Loader",
+                                                        "Archive_Loader",
+                                                        "Cairo_Loader",
+                                                        "Ffmpeg_Loader",
+                                                        "Glib_Loader",
+                                                        "KF5_Loader",
+                                                        "Multimedia_Loader",
+                                                        "Poppler_Loader",
+                                                        "Pulse_Loader",
+                                                        "Dbus_Loader",
+                                                        "QNetwork_Loader",
+                                                        "QPdf_Loader",
+                                                        "QSvg_Loader",
+                                                        "Rsvg_Loader",
+                                                        "X11_Loader"}, loader_seek_sender, loader_recive_sender);
+                        plugin_interface_V_2_0_0->easy_desktop_version(Easy_Desktop_Version::easy_desktop_version(), Easy_Desktop_Version::AKA_name());
                     }
                 }
             }
@@ -800,13 +1025,38 @@ void Plugin_Root::unload_plugin()
 }
 void Plugin_Root::save(QSettings *settings)
 {
-    settings->setValue("plugin_path", plugin_path);
-    settings->setValue("tips_always_show", tips_always_show);
-    settings->setValue("plugin_disabled", plugin_disabled);
-    settings->setValue("plugin_position", plugin_position);
+    if (plugin_path != QStringLiteral("")) settings->setValue("plugin_path", plugin_path);
+    if (tips_always_show != false) settings->setValue("tips_always_show", tips_always_show);
+    if (plugin_disabled != false) settings->setValue("plugin_disabled", plugin_disabled);
+    if (plugin_position != 0) settings->setValue("plugin_position", plugin_position);
     item_carrier->P_save(settings, "item_");
     tips_carrier->P_save(settings, "tips_");
     popup_carrier->P_save(settings, "popup_");
+
+    if (isV_2_0_0_Plugin())
+    {
+#ifdef USE_DTK
+        PluginsItemInterface_V_2_0_0 *plugin_interface = this->get_interface_V_2_0_0();
+        if (plugin_interface && is_Ext_plugin())
+        {
+            if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+            {
+                plugin_interface->call_plugin_save();
+            }
+        }
+#endif
+    }
+    else
+    {
+        PluginsItemInterface *plugin_interface = this->get_interface();
+        if (plugin_interface && is_Ext_plugin())
+        {
+            if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+            {
+                plugin_interface->call_plugin_save();
+            }
+        }
+    }
 }
 void Plugin_Root::load(QSettings *settings)
 {
@@ -818,17 +1068,13 @@ void Plugin_Root::load(QSettings *settings)
     tips_carrier->p_load(settings, "tips_");
     popup_carrier->p_load(settings, "popup_");
     load_plugin(plugin_path);
+
     item_carrier->plugin_position_gui_update();
     update_plugin();
+
     emit item_carrier->size_changed(item_carrier->get_self()->size());
     emit tips_carrier->size_changed(tips_carrier->get_self()->size());
     emit popup_carrier->size_changed(popup_carrier->get_self()->size());
-}
-void Plugin_Root::set_icon(QString checked_icon_path)
-{
-    item_carrier->set_icon(checked_icon_path);
-    tips_carrier->set_icon(checked_icon_path);
-    popup_carrier->set_icon(checked_icon_path);
 }
 void Plugin_Root::disable_plugin_update()
 {
@@ -884,47 +1130,145 @@ void Plugin_Root::disable_plugin_update()
         item_carrier->call_to_show();
     }
 }
-void Plugin_Root::update_style(QColor theme_color, QColor theme_background_color, QColor theme_text_color, QColor select_text_color, QColor disabled_text_color, QString checked_icon_path)
+void Plugin_Root::update_style(QColor  *m_theme_color,
+                               QColor  *m_theme_background_color,
+                               QColor  *m_theme_text_color,
+                               QColor  *m_select_text_color,
+                               QColor  *m_disabled_text_color,
+                               QString *m_checked_icon_path,
+                               QString *m_checked_and_selected_icon_path,
+                               int     *m_radius,
+                               int     *m_icon_size,
+                               QColor  *m_separator_color,
+                               int     *m_min_width,
+                               int     *m_on_blurring_type,
+                               QFont   *m_text_font,
+                               QColor  *m_menu_outline_color,
+                               int     *m_menu_outline_width,
+                               int     *m_blur_radius,
+                               QColor  *m_highlight_color)
 {
-    style_sheet = QString("QWidget{background:rgba(0,0,0,0);color:rgba(0,0,0,255)}"
-                          "QMenu{border-radius:10px 10px;background:rgba(%1,%2,%3,%4);margin:0px -1px 0px -1px;padding-top:8px;padding-bottom:8px;icon-size:20px;border-radius:10px 10px}"
-                          "QMenu::item{color:rgba(%5,%6,%7,%8);background:rgba(0,0,0,0);}"
-                          "QMenu::item:disabled{color:rgba(%9,%10,%11,%12)}"
-                          "QMenu::item:selected{color:rgba(%13,%14,%15,%16);background:rgba(%17,%18,%19,%20)}"
-                          "QMenu::indicator{width: 20px; height 20px; background: transparent;}"
-                          "QMenu::indicator:checked{image: url(%21);}"
-                          "QMenu::separator{background:rgba(150,150,150,125)}"
-                          "QScrollBar:vertical{border:none;background:rgba(0,0,0,0);width:8px;margin:0px0px0px0px;}"
-                          "QScrollBar::handle:vertical{background:rgba(0,0,0,75);border-radius:4px;min-height:20px;}"
-                          "QScrollBar::handle:vertical:hover{background:rgba(0,0,0,125);}"
-                          "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0px;}"
-                          "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:none;}"
-                          "QScrollBar:horizontal{border:none;background:rgba(0,0,0,0);height:8px;margin:0px0px0px0px;}"
-                          "QScrollBar::handle:horizontal{background:rgba(0,0,0,75);border-radius:4px;min-width:20px;}"
-                          "QScrollBar::handle:horizontal:hover{background:rgba(0,0,0,125);}"
-                          "QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal{width:0px;}"
-                          "QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal{background:none;}")
-                  .arg(theme_background_color.red()).arg(theme_background_color.green()).arg(theme_background_color.blue()).arg(theme_background_color.alpha())
-                  .arg(theme_text_color.red()).arg(theme_text_color.green()).arg(theme_text_color.blue()).arg(theme_text_color.alpha())
-                  .arg(disabled_text_color.red()).arg(disabled_text_color.green()).arg(disabled_text_color.blue()).arg(disabled_text_color.alpha())
-                  .arg(select_text_color.red()).arg(select_text_color.green()).arg(select_text_color.blue()).arg(select_text_color.alpha())
-                  .arg(theme_color.red()).arg(theme_color.green()).arg(theme_color.blue()).arg(theme_color.alpha())
-                  .arg(checked_icon_path);
+    if (will_fully_remove) return;
+
+    style_sheet = "QScrollBar:vertical{border:none;background:rgba(0,0,0,0);width:8px;margin:0px0px0px0px;}"
+                  "QScrollBar::handle:vertical{background:rgba(0,0,0,75);border-radius:4px;min-height:20px;}"
+                  "QScrollBar::handle:vertical:hover{background:rgba(0,0,0,125);}"
+                  "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0px;}"
+                  "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:none;}"
+                  "QScrollBar:horizontal{border:none;background:rgba(0,0,0,0);height:8px;margin:0px0px0px0px;}"
+                  "QScrollBar::handle:horizontal{background:rgba(0,0,0,75);border-radius:4px;min-width:20px;}"
+                  "QScrollBar::handle:horizontal:hover{background:rgba(0,0,0,125);}"
+                  "QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal{width:0px;}"
+                  "QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal{background:none;}";
     if (item_widget) item_widget->setStyleSheet(style_sheet);
     if (tips_widget) tips_widget->setStyleSheet(style_sheet);
     if (popup_widget) popup_widget->setStyleSheet(style_sheet);
+
+    theme_color                    = m_theme_color                   ;
+    theme_background_color         = m_theme_background_color        ;
+    theme_text_color               = m_theme_text_color              ;
+    select_text_color              = m_select_text_color             ;
+    disabled_text_color            = m_disabled_text_color           ;
+    checked_icon_path              = m_checked_icon_path             ;
+    checked_and_selected_icon_path = m_checked_and_selected_icon_path;
+    radius                         = m_radius                        ;
+    icon_size                      = m_icon_size                     ;
+    separator_color                = m_separator_color               ;
+    min_width                      = m_min_width                     ;
+    on_blurring_type               = m_on_blurring_type              ;
+    text_font                      = m_text_font                     ;
+    menu_outline_color             = m_menu_outline_color            ;
+    menu_outline_width             = m_menu_outline_width            ;
+    blur_radius                    = m_blur_radius                   ;
+    highlight_color                = m_highlight_color               ;
+    if (isV_2_0_0_Plugin())
+    {
+#ifdef USE_DTK
+        PluginsItemInterface_V_2_0_0 *plugin_interface = this->get_interface_V_2_0_0();
+        if (plugin_interface && is_Ext_plugin())
+        {
+            if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+            {
+                if (theme_color)
+                {
+                    plugin_interface->update_style_V2(*theme_color,
+                                                      *theme_background_color,
+                                                      *theme_text_color,
+                                                      *select_text_color,
+                                                      *disabled_text_color,
+                                                      *checked_icon_path,
+                                                      *checked_and_selected_icon_path,
+                                                      *radius,
+                                                      *icon_size,
+                                                      *separator_color,
+                                                      *min_width,
+                                                      *on_blurring_type,
+                                                      *text_font,
+                                                      *menu_outline_color,
+                                                      *menu_outline_width,
+                                                      *blur_radius,
+                                                      *highlight_color);
+                }
+            }
+        }
+#endif
+    }
+    else
+    {
+        PluginsItemInterface *plugin_interface = this->get_interface();
+        if (plugin_interface && is_Ext_plugin())
+        {
+            if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
+            {
+                if (theme_color)
+                {
+                    plugin_interface->update_style_V2(*theme_color,
+                                                      *theme_background_color,
+                                                      *theme_text_color,
+                                                      *select_text_color,
+                                                      *disabled_text_color,
+                                                      *checked_icon_path,
+                                                      *checked_and_selected_icon_path,
+                                                      *radius,
+                                                      *icon_size,
+                                                      *separator_color,
+                                                      *min_width,
+                                                      *on_blurring_type,
+                                                      *text_font,
+                                                      *menu_outline_color,
+                                                      *menu_outline_width,
+                                                      *blur_radius,
+                                                      *highlight_color);
+                }
+            }
+        }
+    }
+    if (plugin_disabled)
+    {
+        if (item_widget) item_widget->hide();
+        item_carrier->show();
+        tips_carrier->hide();
+        popup_carrier->hide();
+    }
+    else
+    {
+        if (item_widget) item_widget->show();
+        item_carrier->call_to_show();
+    }
 }
 Plugin_Widget::Plugin_Widget(QWidget *parent, Plugin_Root *plugin_root, int m_carrier_type)
     :Basic_Widget(parent)
     ,plugin_carrier_type(m_carrier_type)
     ,root(plugin_root)
 {
+    is_attachment = true;
     auto_close = false;
     menu->addAction(set_distance_action);
     menu->addAction(set_delta_action);
     Basic_Widget::basic_context(menu);
     carrier->setMouseTracking(true);
-    carrier->setStyleSheet("background:rgba(255,255,255,0)");
+    carrier->setObjectName("carrier");
+    carrier->setStyleSheet("QWidget#carrier{background:rgba(255,255,255,0)}");
     connect(this, &Basic_Widget::size_changed, this, [=](QSize size)
     {
         carrier->move(distance_width + delta_x, distance_height + delta_y);
@@ -933,6 +1277,7 @@ Plugin_Widget::Plugin_Widget(QWidget *parent, Plugin_Root *plugin_root, int m_ca
         {
             save_ptr->resize(carrier->size());
         }
+        sync_tray_top_window_position();
     });
     resize(300, 200);
     hide();
@@ -946,45 +1291,17 @@ Plugin_Widget::Plugin_Widget(QWidget *parent, Plugin_Root *plugin_root, int m_ca
 }
 void Plugin_Widget::P_save(QSettings *settings, QString Token)
 {
-    settings->setValue(Token + "pos", this->pos());
-    settings->setValue(Token + "size", this->get_self()->size());
-    settings->setValue(Token + "show_close", show_close_button->isIconVisibleInMenu());
-    settings->setValue(Token + "background_color", background_color.rgba());
-    settings->setValue(Token + "background_radius", background_radius);
-    int res = -1;
-    for (int i = 0; i < basic_list->count(); i++)
-    {
-        if (this->parentWidget() != nullptr && this->parentWidget() == basic_list->at(i))
-        {
-            res = i;
-            break;
-        }
-    }
-    settings->setValue(Token + "in_page", res);
-    settings->setValue(Token + "distance_width", distance_width);
-    settings->setValue(Token + "distance_height", distance_height);
-    settings->setValue(Token + "delta_x", delta_x);
-    settings->setValue(Token + "delta_y", delta_y);
+    Basic_Widget::save(settings, Token);
+
+    if (distance_width != 20) settings->setValue(Token + "distance_width", distance_width);
+    if (distance_height != 20) settings->setValue(Token + "distance_height", distance_height);
+    if (delta_x != 0) settings->setValue(Token + "delta_x", delta_x);
+    if (delta_y != 0) settings->setValue(Token + "delta_y", delta_y);
 }
 void Plugin_Widget::p_load(QSettings *settings, QString Token)
 {
-    this->move(settings->value(Token + "pos", QPoint(0, 0)).toPoint());
-    this->resize(settings->value(Token + "size", QSize(200, 100)).toSize());
-    bool show_close_button_bool = settings->value(Token + "show_close", true).toBool();
-    show_close_button->setIconVisibleInMenu(show_close_button_bool);
-    close_button->setVisible(show_close_button_bool);
-    background_color = QColor::fromRgba(settings->value(Token + "background_color", QColor(0,0,0,50).rgba()).toUInt());
-    background_radius = settings->value(Token + "background_radius", 10).toInt();
-    this->get_self()->setStyleSheet(QString("border-radius: %1px %1px;background:rgba(%2,%3,%4,%5)").arg(background_radius).arg(background_color.red()).arg(background_color.green()).arg(background_color.blue()).arg(background_color.alpha()));
-    int res = settings->value(Token + "in_page", -1).toInt();
-    if (res >= 0)
-    {
-        if (res >= basic_list->count())
-        {
-            res = basic_list->count() - 1;
-        }
-        this->setParent(basic_list->at(res));
-    }
+    Basic_Widget::load(settings, Token);
+
     int new_width = settings->value(Token + "distance_width", 20).toInt();
     int new_height = settings->value(Token + "distance_height", 20).toInt();
     distance_width = new_width;
@@ -995,23 +1312,62 @@ void Plugin_Widget::p_load(QSettings *settings, QString Token)
     delta_y = new_delta_y;
     emit Basic_Widget::size_changed(this->get_self()->size());
 }
+bool Plugin_Widget::is_tray_plugin()
+{
+    if (!root)
+    {
+        return false;
+    }
+    return root->is_tray_plugin();
+}
+void Plugin_Widget::sync_tray_top_window_position()
+{
+    if (!save_ptr)
+    {
+        return;
+    }
+    if (!is_tray_plugin())
+    {
+        return;
+    }
+    if (!carrier)
+    {
+        return;
+    }
+    QPoint global_top_left = carrier->mapToGlobal(QPoint(0, 0));
+    save_ptr->move(global_top_left);
+    save_ptr->resize(carrier->size());
+}
 void Plugin_Widget::set_widget(QWidget *ptr)
 {
     save_ptr = ptr;
-    if (save_ptr)
+    if (!save_ptr)
     {
-        save_ptr->setParent(carrier);
-        save_ptr->setMouseTracking(true);
-        save_ptr->show();
+        return;
     }
+    if (is_tray_plugin())
+    {
+        save_ptr->hide();
+        save_ptr->setParent(nullptr);
+        save_ptr->setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::BypassWindowManagerHint);
+        save_ptr->setAttribute(Qt::WA_TranslucentBackground);
+        save_ptr->setAttribute(Qt::WA_ShowWithoutActivating);
+        save_ptr->setMouseTracking(true);
+        sync_tray_top_window_position();
+        save_ptr->show();
+        return;
+    }
+    save_ptr->setParent(carrier);
+    save_ptr->setMouseTracking(true);
+    save_ptr->show();
 }
 void Plugin_Widget::remove_widget()
 {
     if (save_ptr)
     {
         save_ptr->disconnect();
-        save_ptr->setParent(nullptr);
         save_ptr->hide();
+        save_ptr->setParent(nullptr);
         save_ptr = nullptr;
     }
 }
@@ -1137,7 +1493,7 @@ void Plugin_Widget::plugin_carrier_update(PluginsItemInterface * const itemInter
                 bool show_close_button_bool = itemInter->pluginSetShowCarrierCloseButton(ctype, &ok);
                 if (ok)
                 {
-                    show_close_button->setIconVisibleInMenu(show_close_button_bool);
+                    show_close_button->setChecked(show_close_button_bool);
                     close_button->setVisible(show_close_button_bool);
                 }
                 ok = true;
@@ -1157,10 +1513,19 @@ void Plugin_Widget::plugin_carrier_update(PluginsItemInterface * const itemInter
                     if (plugin_menu.second) plugin_action_sender = plugin_menu.second;
                 }
                 ok = true;
-                QPoint pos = itemInter->pluginSetCarrierPos(ctype, root->item_carrier->pos() + root->item_carrier->get_self()->pos(), root->item_carrier->get_self()->size(), &ok);
+                QWidget *dp = root->get_desktop_parent();
+                QPoint item_bg_global = root->item_carrier->mapToGlobal(root->item_carrier->get_self()->pos());
+                QPoint item_bg_desktop_rel = dp ? dp->mapFromGlobal(item_bg_global) : item_bg_global;
+                QPoint this_bg_desktop_rel = itemInter->pluginSetCarrierPos(ctype, item_bg_desktop_rel, root->item_carrier->get_self()->size(), &ok);
                 if (ok)
                 {
-                    move(pos - root->item_carrier->get_self()->pos());
+                    QPoint this_bg_global = dp ? dp->mapToGlobal(this_bg_desktop_rel) : this_bg_desktop_rel;
+                    QWidget *my_parent = this->parentWidget();
+                    if (my_parent)
+                    {
+                        QPoint this_bg_local = my_parent->mapFromGlobal(this_bg_global);
+                        move(this_bg_local - this->get_self()->pos());
+                    }
                 }
                 this->Update_Background();
                 plugin_set_size(itemInter);
@@ -1216,7 +1581,7 @@ void Plugin_Widget::plugin_carrier_update(PluginsItemInterface_V_2_0_0 * const i
                 bool show_close_button_bool = itemInter->pluginSetShowCarrierCloseButton(ctype, &ok);
                 if (ok)
                 {
-                    show_close_button->setIconVisibleInMenu(show_close_button_bool);
+                    show_close_button->setChecked(show_close_button_bool);
                     close_button->setVisible(show_close_button_bool);
                 }
                 ok = true;
@@ -1236,10 +1601,19 @@ void Plugin_Widget::plugin_carrier_update(PluginsItemInterface_V_2_0_0 * const i
                     if (plugin_menu.second) plugin_action_sender = plugin_menu.second;
                 }
                 ok = true;
-                QPoint pos = itemInter->pluginSetCarrierPos(ctype, root->item_carrier->pos() + root->item_carrier->get_self()->pos(), root->item_carrier->get_self()->size(), &ok);
+                QWidget *dp = root->get_desktop_parent();
+                QPoint item_bg_global = root->item_carrier->mapToGlobal(root->item_carrier->get_self()->pos());
+                QPoint item_bg_desktop_rel = dp ? dp->mapFromGlobal(item_bg_global) : item_bg_global;
+                QPoint this_bg_desktop_rel = itemInter->pluginSetCarrierPos(ctype, item_bg_desktop_rel, root->item_carrier->get_self()->size(), &ok);
                 if (ok)
                 {
-                    move(pos - root->item_carrier->get_self()->pos());
+                    QPoint this_bg_global = dp ? dp->mapToGlobal(this_bg_desktop_rel) : this_bg_desktop_rel;
+                    QWidget *my_parent = this->parentWidget();
+                    if (my_parent)
+                    {
+                        QPoint this_bg_local = my_parent->mapFromGlobal(this_bg_global);
+                        move(this_bg_local - this->get_self()->pos());
+                    }
                 }
                 this->Update_Background();
                 plugin_set_size(itemInter);
@@ -1263,7 +1637,7 @@ void Plugin_Widget::plugin_carrier_sending_data(PluginsItemInterface * const ite
                 itemInter->pluginGetCarrierRadius(static_cast<PluginsItemInterface::Carrier_Type>(plugin_carrier_type), this->background_radius);
                 itemInter->pluginGetCarrierSpacing(static_cast<PluginsItemInterface::Carrier_Type>(plugin_carrier_type), this->distance_width, this->distance_height);
                 itemInter->pluginGetCarrierQMenu(static_cast<PluginsItemInterface::Carrier_Type>(plugin_carrier_type), menu, carrier_action_sender);
-                itemInter->pluginGetShowCarrierCloseButton(static_cast<PluginsItemInterface::Carrier_Type>(plugin_carrier_type), show_close_button->isIconVisibleInMenu());
+                itemInter->pluginGetShowCarrierCloseButton(static_cast<PluginsItemInterface::Carrier_Type>(plugin_carrier_type), show_close_button->isChecked());
             }
         }
     }
@@ -1284,7 +1658,7 @@ void Plugin_Widget::plugin_carrier_sending_data(PluginsItemInterface_V_2_0_0 * c
                 itemInter->pluginGetCarrierRadius(static_cast<PluginsItemInterface_V_2_0_0::Carrier_Type>(plugin_carrier_type), this->background_radius);
                 itemInter->pluginGetCarrierSpacing(static_cast<PluginsItemInterface_V_2_0_0::Carrier_Type>(plugin_carrier_type), this->distance_width, this->distance_height);
                 itemInter->pluginGetCarrierQMenu(static_cast<PluginsItemInterface_V_2_0_0::Carrier_Type>(plugin_carrier_type), menu, carrier_action_sender);
-                itemInter->pluginGetShowCarrierCloseButton(static_cast<PluginsItemInterface_V_2_0_0::Carrier_Type>(plugin_carrier_type), show_close_button->isIconVisibleInMenu());
+                itemInter->pluginGetShowCarrierCloseButton(static_cast<PluginsItemInterface_V_2_0_0::Carrier_Type>(plugin_carrier_type), show_close_button->isChecked());
             }
         }
     }
@@ -1294,11 +1668,13 @@ void Plugin_Widget::call_to_show()
 {
     if (this->plugin_carrier_type == CarrierType::Plugin_Item)
     {
+        sync_tray_top_window_position();
         this->show();
         return;
     }
     if (save_ptr)
     {
+        sync_tray_top_window_position();
         save_ptr->show();
         this->show();
         if (!this->isVisible())
@@ -1315,41 +1691,25 @@ void Plugin_Widget::call_to_show()
 void Plugin_Widget::context_menu_event(QAction *know_what)
 {
     if (!know_what) return;
-    if (know_what == set_distance_action)
+    else if (know_what == set_distance_action)
     {
-        bool ok = false;
-        int new_width = QInputDialog::getInt(nullptr, tr("获取数值"), tr("宽度间距:"), distance_width, 0, 2147483647, 1, &ok);
-        if (!ok)
+        Two_Int_Dialog::showDialog(nullptr, {"获取数值", "设置间距", "宽度间距:", "高度间距:", staticMetaObject.className()}, {tr("获取数值"), tr("设置间距"), tr("宽度间距:"), tr("高度间距:")},
+        {0, distance_width, 1, 2147483647}, {0, distance_height, 1, 2147483647}, [this](int new_width, int new_height)
         {
-            return;
-        }
-        ok = false;
-        int new_height = QInputDialog::getInt(nullptr, tr("获取数值"), tr("高度间距:"), distance_height, 0, 2147483647, 1, &ok);
-        if (!ok)
-        {
-            return;
-        }
-        distance_width = new_width;
-        distance_height = new_height;
-        emit Basic_Widget::size_changed(this->get_self()->size());
+            distance_width = new_width;
+            distance_height = new_height;
+            emit Basic_Widget::size_changed(this->get_self()->size());
+        }, nullptr);
     }
     else if (know_what == set_delta_action)
     {
-        bool ok = false;
-        int new_x = QInputDialog::getInt(nullptr, tr("获取数值"), tr("X偏移:"), delta_x, -2147483647, 2147483647, 1, &ok);
-        if (!ok)
+        Two_Int_Dialog::showDialog(nullptr, {"获取数值", "设置偏移", "X偏移:", "Y偏移:", staticMetaObject.className()}, {tr("获取数值"), tr("设置偏移"), tr("X偏移:"), tr("Y偏移:")},
+        {-2147483647, delta_x, 1, 2147483647}, {-2147483647, delta_y, 1, 2147483647}, [this](int new_x, int new_y)
         {
-            return;
-        }
-        ok = false;
-        int new_y = QInputDialog::getInt(nullptr, tr("获取数值"), tr("Y偏移:"), delta_y, -2147483647, 2147483647, 1, &ok);
-        if (!ok)
-        {
-            return;
-        }
-        delta_x = new_x;
-        delta_y = new_y;
-        emit Basic_Widget::size_changed(this->get_self()->size());
+            delta_x = new_x;
+            delta_y = new_y;
+            emit Basic_Widget::size_changed(this->get_self()->size());
+        }, nullptr);
     }
     else
     {
@@ -1464,27 +1824,37 @@ Plugin_Item_Widget::Plugin_Item_Widget(QWidget *parent, Plugin_Root *plugin_root
 {
     setMouseTracking(true);
     this->activateWindow();
-    tips_always_show_action->setIconVisibleInMenu(false);
-    tips_always_show_action->setIcon(QIcon(":/base/this.svg"));
-    popup_always_show_action->setIconVisibleInMenu(false);
-    popup_always_show_action->setIcon(QIcon(":/base/this.svg"));
-    disable_plugin_action->setIconVisibleInMenu(false);
-    disable_plugin_action->setIcon(QIcon(":/base/this.svg"));
-    set_top_position->setIconVisibleInMenu(true);
-    set_top_position->setIcon(QIcon(":/base/this.svg"));
-    set_right_position->setIconVisibleInMenu(false);
-    set_right_position->setIcon(QIcon(":/base/this.svg"));
-    set_bottom_position->setIconVisibleInMenu(false);
-    set_bottom_position->setIcon(QIcon(":/base/this.svg"));
-    set_left_position->setIconVisibleInMenu(false);
-    set_left_position->setIcon(QIcon(":/base/this.svg"));
+
+    tips_always_show_action->setCheckable(true);
+    tips_always_show_action->setChecked(false);
+    popup_always_show_action->setCheckable(true);
+    popup_always_show_action->setChecked(false);
+    force_tips_follow_action->setCheckable(true);
+    force_tips_follow_action->setChecked(false);
+    force_popup_follow_action->setCheckable(true);
+    force_popup_follow_action->setChecked(false);
+
+    plugin_windows_control_menu->addAction(tips_always_show_action);
+    plugin_windows_control_menu->addAction(popup_always_show_action);
+    plugin_windows_control_menu->addAction(force_tips_follow_action);
+    plugin_windows_control_menu->addAction(force_popup_follow_action);
+
+    disable_plugin_action->setCheckable(true);
+    disable_plugin_action->setChecked(false);
+    set_top_position->setCheckable(true);
+    set_top_position->setChecked(true);
+    set_right_position->setCheckable(true);
+    set_right_position->setChecked(false);
+    set_bottom_position->setCheckable(true);
+    set_bottom_position->setChecked(false);
+    set_left_position->setCheckable(true);
+    set_left_position->setChecked(false);
     set_plugin_position->addAction(set_top_position);
     set_plugin_position->addAction(set_right_position);
     set_plugin_position->addAction(set_bottom_position);
     set_plugin_position->addAction(set_left_position);
     menu->insertAction(set_distance_action, set_plugin_path_action);
-    menu->insertAction(set_distance_action, tips_always_show_action);
-    menu->insertAction(set_distance_action, popup_always_show_action);
+    menu->insertMenu(set_distance_action, plugin_windows_control_menu);
     menu->insertAction(set_distance_action, follow_plugin_show_action);
     menu->insertAction(set_distance_action, disable_plugin_action);
     menu->insertAction(set_distance_action, only_hide_widget_action);
@@ -1505,16 +1875,13 @@ Plugin_Item_Widget::Plugin_Item_Widget(QWidget *parent, Plugin_Root *plugin_root
     });
     hover_timer->start();
 }
-void Plugin_Item_Widget::set_icon(QString checked_icon_path)
+Plugin_Item_Widget::~Plugin_Item_Widget()
 {
-    tips_always_show_action->setIcon(QIcon(checked_icon_path));
-    popup_always_show_action->setIcon(QIcon(checked_icon_path));
-    disable_plugin_action->setIcon(QIcon(checked_icon_path));
-    set_top_position->setIcon(QIcon(checked_icon_path));
-    set_right_position->setIcon(QIcon(checked_icon_path));
-    set_bottom_position->setIcon(QIcon(checked_icon_path));
-    set_left_position->setIcon(QIcon(checked_icon_path));
-    Plugin_Widget::set_icon(checked_icon_path);
+    if (hover_timer)
+    {
+        disconnect(hover_timer, &QTimer::timeout, this, nullptr);
+        hover_timer->stop();
+    }
 }
 void Plugin_Item_Widget::set_extra_menu(QString data)
 {
@@ -1674,12 +2041,24 @@ void Plugin_Item_Widget::P_save(QSettings *settings, QString Token)
 void Plugin_Item_Widget::p_load(QSettings *settings, QString Token)
 {
     Plugin_Widget::p_load(settings, Token);
-    tips_always_show_action->setIconVisibleInMenu(root->tips_always_show);
-    popup_always_show_action->setIconVisibleInMenu(root->popup_always_show);
-    disable_plugin_action->setIconVisibleInMenu(root->plugin_disabled);
+    tips_always_show_action->setChecked(root->tips_always_show);
+    popup_always_show_action->setChecked(root->popup_always_show);
+    force_tips_follow_action->setChecked(root->tips_always_show);
+    force_popup_follow_action->setChecked(root->popup_always_show);
+    disable_plugin_action->setChecked(root->plugin_disabled);
 }
 void Plugin_Item_Widget::contextMenuEvent(QContextMenuEvent *event)
 {
+    bool is_tray = root->is_tray_plugin();
+
+    if (is_tray)//libtray.so关小黑物里
+    {
+        if (event->reason() == QContextMenuEvent::Reason::Mouse)
+        {
+            return;
+        }
+    }
+
     if (save_ptr)
     {
         if (carrier->geometry().contains(event->pos() - this->get_self()->pos()) && use_plugin_context)
@@ -1688,6 +2067,7 @@ void Plugin_Item_Widget::contextMenuEvent(QContextMenuEvent *event)
             return;
         }
     }
+
     QAction *know_what = menu->exec(mapToGlobal(event->pos()));
     context_menu_event(know_what);
 }
@@ -1697,40 +2077,64 @@ void Plugin_Item_Widget::plugin_position_gui_update()
     {
     case 0:
     {
-        set_top_position->setIconVisibleInMenu(true);
-        set_right_position->setIconVisibleInMenu(false);
-        set_bottom_position->setIconVisibleInMenu(false);
-        set_left_position->setIconVisibleInMenu(false);
+        set_top_position->setChecked(true);
+        set_right_position->setChecked(false);
+        set_bottom_position->setChecked(false);
+        set_left_position->setChecked(false);
         root->update_plugin();
         break;
     }
     case 1:
     {
-        set_top_position->setIconVisibleInMenu(false);
-        set_right_position->setIconVisibleInMenu(true);
-        set_bottom_position->setIconVisibleInMenu(false);
-        set_left_position->setIconVisibleInMenu(false);
+        set_top_position->setChecked(false);
+        set_right_position->setChecked(true);
+        set_bottom_position->setChecked(false);
+        set_left_position->setChecked(false);
         root->update_plugin();
         break;
     }
     case 2:
     {
-        set_top_position->setIconVisibleInMenu(false);
-        set_right_position->setIconVisibleInMenu(false);
-        set_bottom_position->setIconVisibleInMenu(true);
-        set_left_position->setIconVisibleInMenu(false);
+        set_top_position->setChecked(false);
+        set_right_position->setChecked(false);
+        set_bottom_position->setChecked(true);
+        set_left_position->setChecked(false);
         root->update_plugin();
         break;
     }
     case 3:
     {
-        set_top_position->setIconVisibleInMenu(false);
-        set_right_position->setIconVisibleInMenu(false);
-        set_bottom_position->setIconVisibleInMenu(false);
-        set_left_position->setIconVisibleInMenu(true);
+        set_top_position->setChecked(false);
+        set_right_position->setChecked(false);
+        set_bottom_position->setChecked(false);
+        set_left_position->setChecked(true);
         root->update_plugin();
         break;
     }
+    }
+}
+void Plugin_Item_Widget::update_follow_carriers()
+{
+    QPoint my_global_center_bottom = this->mapToGlobal(QPoint(this->width() / 2, this->height()));
+    if (root->tips_always_follow && root->tips_carrier)
+    {
+        QWidget *p = root->tips_carrier->parentWidget();
+        if (p)
+        {
+            QPoint global_target = my_global_center_bottom - QPoint(root->tips_carrier->width() / 2, 0);
+            QPoint local = p->mapFromGlobal(global_target);
+            root->tips_carrier->QWidget::move(local);
+        }
+    }
+    if (root->popup_always_follow && root->popup_carrier)
+    {
+        QWidget *p = root->popup_carrier->parentWidget();
+        if (p)
+        {
+            QPoint global_target = my_global_center_bottom - QPoint(root->popup_carrier->width() / 2, 0);
+            QPoint local = p->mapFromGlobal(global_target);
+            root->popup_carrier->QWidget::move(local);
+        }
     }
 }
 void Plugin_Item_Widget::context_menu_event(QAction *know_what)
@@ -1752,8 +2156,7 @@ void Plugin_Item_Widget::context_menu_event(QAction *know_what)
     }
     else if (know_what == tips_always_show_action)
     {
-        tips_always_show_action->setIconVisibleInMenu(!tips_always_show_action->isIconVisibleInMenu());
-        root->tips_always_show = tips_always_show_action->isIconVisibleInMenu();
+        root->tips_always_show = tips_always_show_action->isChecked();
         if (root->tips_always_show)
         {
             root->tips_carrier->call_to_show();
@@ -1765,8 +2168,7 @@ void Plugin_Item_Widget::context_menu_event(QAction *know_what)
     }
     else if (know_what == popup_always_show_action)
     {
-        popup_always_show_action->setIconVisibleInMenu(!popup_always_show_action->isIconVisibleInMenu());
-        root->popup_always_show = popup_always_show_action->isIconVisibleInMenu();
+        root->popup_always_show = popup_always_show_action->isChecked();
         if (root->popup_always_show)
         {
             root->popup_carrier->call_to_show();
@@ -1776,10 +2178,19 @@ void Plugin_Item_Widget::context_menu_event(QAction *know_what)
             root->popup_carrier->hide();
         }
     }
+    else if (know_what == force_tips_follow_action)
+    {
+        root->tips_always_follow = force_tips_follow_action->isChecked();
+        update_follow_carriers();
+    }
+    else if (know_what == force_popup_follow_action)
+    {
+        root->popup_always_follow = force_popup_follow_action->isChecked();
+        update_follow_carriers();
+    }
     else if (know_what == disable_plugin_action)
     {
-        disable_plugin_action->setIconVisibleInMenu(!disable_plugin_action->isIconVisibleInMenu());
-        root->plugin_disabled = disable_plugin_action->isIconVisibleInMenu();
+        root->plugin_disabled = disable_plugin_action->isChecked();
         root->disable_plugin_update();
     }
     else if (know_what == only_hide_widget_action)//改制
@@ -1859,73 +2270,57 @@ void Plugin_Item_Widget::context_menu_event(QAction *know_what)
     }
     else if (know_what == set_distance_action)
     {
-        bool ok = false;
-        int new_width = QInputDialog::getInt(nullptr, tr("获取数值"), tr("宽度间距:"), distance_width, 0, 2147483647, 1, &ok);
-        if (!ok)
+        Two_Int_Dialog::showDialog(nullptr, {"获取数值", "设置间距", "宽度间距:", "高度间距:", staticMetaObject.className()}, {tr("获取数值"), tr("设置间距"), tr("宽度间距:"), tr("高度间距:")},
+        {0, distance_width, 1, 2147483647}, {0, distance_height, 1, 2147483647}, [this](int new_width, int new_height)
         {
-            return;
-        }
-        ok = false;
-        int new_height = QInputDialog::getInt(nullptr, tr("获取数值"), tr("高度间距:"), distance_height, 0, 2147483647, 1, &ok);
-        if (!ok)
-        {
-            return;
-        }
-        distance_width = new_width;
-        distance_height = new_height;
-        emit Basic_Widget::size_changed(this->get_self()->size());
+            distance_width = new_width;
+            distance_height = new_height;
+            emit Basic_Widget::size_changed(this->get_self()->size());
+        }, nullptr);
     }
     else if (know_what == set_delta_action)
     {
-        bool ok = false;
-        int new_x = QInputDialog::getInt(nullptr, tr("获取数值"), tr("X偏移:"), delta_x, -2147483647, 2147483647, 1, &ok);
-        if (!ok)
+        Two_Int_Dialog::showDialog(nullptr, {"获取数值", "设置偏移", "X偏移:", "Y偏移:", staticMetaObject.className()}, {tr("获取数值"), tr("设置偏移"), tr("X偏移:"), tr("Y偏移:")},
+        {-2147483647, delta_x, 1, 2147483647}, {-2147483647, delta_y, 1, 2147483647}, [this](int new_x, int new_y)
         {
-            return;
-        }
-        ok = false;
-        int new_y = QInputDialog::getInt(nullptr, tr("获取数值"), tr("Y偏移:"), delta_y, -2147483647, 2147483647, 1, &ok);
-        if (!ok)
-        {
-            return;
-        }
-        delta_x = new_x;
-        delta_y = new_y;
-        emit Basic_Widget::size_changed(this->get_self()->size());
+            delta_x = new_x;
+            delta_y = new_y;
+            emit Basic_Widget::size_changed(this->get_self()->size());
+        }, nullptr);
     }
     else if (know_what == set_top_position)
     {
-        set_top_position->setIconVisibleInMenu(true);
-        set_right_position->setIconVisibleInMenu(false);
-        set_bottom_position->setIconVisibleInMenu(false);
-        set_left_position->setIconVisibleInMenu(false);
+        set_top_position->setChecked(true);
+        set_right_position->setChecked(false);
+        set_bottom_position->setChecked(false);
+        set_left_position->setChecked(false);
         root->plugin_position = Dock::Position::Top;
         root->update_plugin();
     }
     else if (know_what == set_right_position)
     {
-        set_top_position->setIconVisibleInMenu(false);
-        set_right_position->setIconVisibleInMenu(true);
-        set_bottom_position->setIconVisibleInMenu(false);
-        set_left_position->setIconVisibleInMenu(false);
+        set_top_position->setChecked(false);
+        set_right_position->setChecked(true);
+        set_bottom_position->setChecked(false);
+        set_left_position->setChecked(false);
         root->plugin_position = Dock::Position::Right;
         root->update_plugin();
     }
     else if (know_what == set_bottom_position)
     {
-        set_top_position->setIconVisibleInMenu(false);
-        set_right_position->setIconVisibleInMenu(false);
-        set_bottom_position->setIconVisibleInMenu(true);
-        set_left_position->setIconVisibleInMenu(false);
+        set_top_position->setChecked(false);
+        set_right_position->setChecked(false);
+        set_bottom_position->setChecked(true);
+        set_left_position->setChecked(false);
         root->plugin_position = Dock::Position::Bottom;
         root->update_plugin();
     }
     else if (know_what == set_left_position)
     {
-        set_top_position->setIconVisibleInMenu(false);
-        set_right_position->setIconVisibleInMenu(false);
-        set_bottom_position->setIconVisibleInMenu(false);
-        set_left_position->setIconVisibleInMenu(true);
+        set_top_position->setChecked(false);
+        set_right_position->setChecked(false);
+        set_bottom_position->setChecked(false);
+        set_left_position->setChecked(true);
         root->plugin_position = Dock::Position::Left;
         root->update_plugin();
     }
@@ -1940,8 +2335,30 @@ void Plugin_Item_Widget::context_menu_event(QAction *know_what)
 }
 void Plugin_Item_Widget::mousePressEvent(QMouseEvent *event)
 {
+    if (event->button() == Qt::RightButton)
+    {
+        bool is_tray = root->is_tray_plugin();
+        if (is_tray)
+        {
+            if (save_ptr)
+            {
+                if (carrier->geometry().contains(event->pos() - this->get_self()->pos()) && use_plugin_context)
+                {
+                    plugin_extra_context_menu->exec(mapToGlobal(event->pos()));
+                    return;
+                }
+            }
+
+            QAction *know_what = menu->exec(mapToGlobal(event->pos()));
+            context_menu_event(know_what);
+            event->accept();
+            return;
+        }
+    }
+
     press_event_point = event->globalPos();
     mouse_pressed = true;
+
     Plugin_Widget::mousePressEvent(event);
 }
 void Plugin_Item_Widget::mouseReleaseEvent(QMouseEvent *event)
@@ -1975,4 +2392,14 @@ void Plugin_Item_Widget::leaveEvent(QEvent *event)
     mouse_in = false;
     Plugin_Widget::leaveEvent(event);
     emit Hover_end();
+}
+void Plugin_Item_Widget::moveEvent(QMoveEvent *)
+{
+    update_follow_carriers();
+    sync_tray_top_window_position();
+}
+void Plugin_Item_Widget::resizeEvent(QResizeEvent *)
+{
+    update_follow_carriers();
+    sync_tray_top_window_position();
 }

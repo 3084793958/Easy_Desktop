@@ -1,50 +1,19 @@
 #include "all_control.h"
-#include <QX11Info>
-#include <X11/Xatom.h>
-#include <X11/Xlib.h>
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusPendingReply>
-#include <QDBusInterface>
-#include <QDBusPendingCallWatcher>
-#include "core/tools/trans_sender.h"
+#include "core/tools/trans/trans_sender.h"
+#include <QTranslator>
+
+#include "core/tools/my_linux_libs.h"
+#include "core/tools/my_x11_libs.h"
+
+#include "core/style/menustyle.h"
+#include "core/tools/style/styleupdate_sender.h"
+#include "core/libraryload/qdbus_loader.h"
+
 void All_Control::Move_To_Workspace(int human_index)
 {
-    int workspace_count = 0;
-    Display *display = QX11Info::display();
-    Atom desktop_atom = XInternAtom(display, "_NET_CURRENT_DESKTOP", False);
-    Atom type;
-    int format;
-    unsigned long nitems, bytes;
-    unsigned char *data = nullptr;
-    if (XGetWindowProperty(display, DefaultRootWindow(display), desktop_atom, 0, 1, False, XA_CARDINAL, &type, &format, &nitems, &bytes, &data) == Success)
-    {
-        if (data)
-        {
-            workspace_count = static_cast<int>(*(reinterpret_cast<long *>(data)));
-            XFree(data);
-        }
-    }
-    Window win_Id = static_cast<Window>(winId());
-    if (human_index == 0 || human_index - 1 == workspace_count)
-    {
-        workspace_donotshow = false;
-        this->setGeometry(screen_geometry);
-        this->setEnabled(true);
-        XRaiseWindow(display, win_Id);
-    }
-    else
-    {
-        workspace_donotshow = true;
-        this->setGeometry(QRect(-101,-101,100,100));
-        this->setEnabled(false);
-        XLowerWindow(display, win_Id);
-        //由于没有真正地hide,能耗可能会更高,当然这只是平均的,使用show会使瞬时能耗很高
-    }
-    XFlush(display);
+    My_X11_Libs::Move_To_Workspace(human_index, workspace_donotshow, this, screen_geometry);
 }
-#undef CursorShape
-All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_path, QString m_translation_path, int m_workspace, int m_dbus_id, bool m_always_refresh_screen_size, QRect m_screen_geometry)
+All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_path, QString m_translation_path, int m_workspace, int m_dbus_id, bool m_always_refresh_screen_size, QRect m_screen_geometry, QString m_icon_theme_path)
     :QWidget(parent)
     ,app(m_app)
     ,load_path(m_load_path)
@@ -53,9 +22,10 @@ All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_pa
     ,dbus_id(m_dbus_id)
     ,always_refresh_screen_size(m_always_refresh_screen_size)
     ,screen_geometry(m_screen_geometry)
+    ,icon_theme_path(m_icon_theme_path)
 {
     My_X11_Libs::WinId = this->winId();
-    setAttribute(Qt::WA_X11NetWmWindowTypeDesktop, true);
+    My_X11_Libs::set_As_Desktop(this);
     setting_widget->background_path = background;
     main_desktop->setting_widget = setting_widget;
     main_desktop->experimental_settings = experimental_settings;
@@ -64,6 +34,7 @@ All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_pa
     experimental_settings->dbus_id = &dbus_id;
     experimental_settings->load_path = &load_path;
     experimental_settings->translation_path = &translation_path;
+    experimental_settings->icon_theme_path = &icon_theme_path;
     experimental_settings->stay_on_top = &stay_on_top;
     experimental_settings->allow_drop = &allow_drop;
     experimental_settings->on_top_time = &on_top_time;
@@ -78,12 +49,30 @@ All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_pa
     experimental_settings->compressor_process = &compressor_process;
     experimental_settings->compressor_zip_process = &compressor_zip_process;
     experimental_settings->compressor_7z_process = &compressor_7z_process;
-    experimental_settings->theme_color = &theme_color;
-    experimental_settings->theme_background_color = &theme_background_color;
-    experimental_settings->theme_text_color = &theme_text_color;
-    experimental_settings->select_text_color = &select_text_color;
-    experimental_settings->disabled_text_color = &disabled_text_color;
-    experimental_settings->checked_icon_path = &checked_icon_path;
+    experimental_settings->compressor_extract_process                = &compressor_extract_process               ;
+    experimental_settings->compressor_extract_here_process           = &compressor_extract_here_process          ;
+    experimental_settings->compressor_extract_to_specifypath_process = &compressor_extract_to_specifypath_process;
+    experimental_settings->save_data_in_tmp = &save_data_in_tmp;
+
+    experimental_settings->theme_color                    = &theme_color                   ;
+    experimental_settings->theme_background_color         = &theme_background_color        ;
+    experimental_settings->theme_text_color               = &theme_text_color              ;
+    experimental_settings->select_text_color              = &select_text_color             ;
+    experimental_settings->disabled_text_color            = &disabled_text_color           ;
+    experimental_settings->checked_icon_path              = &checked_icon_path             ;
+    experimental_settings->checked_and_selected_icon_path = &checked_and_selected_icon_path;
+    experimental_settings->radius                         = &radius                        ;
+    experimental_settings->icon_size                      = &icon_size                     ;
+    experimental_settings->separator_color                = &separator_color               ;
+    experimental_settings->min_width                      = &min_width                     ;
+    experimental_settings->on_blurring_type               = &on_blurring_type              ;
+    experimental_settings->text_font                      = &text_font                     ;
+    experimental_settings->menu_outline_color             = &menu_outline_color            ;
+    experimental_settings->menu_outline_width             = &menu_outline_width            ;
+    experimental_settings->blur_radius                    = &blur_radius                   ;
+    experimental_settings->highlight_color                = &highlight_color               ;
+
+
     main_desktop->load_path = load_path;
     main_desktop->stay_on_top = &stay_on_top;
     main_desktop->allow_drop = &allow_drop;
@@ -96,19 +85,48 @@ All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_pa
     main_desktop->compressor_process = &compressor_process;
     main_desktop->compressor_zip_process = &compressor_zip_process;
     main_desktop->compressor_7z_process = &compressor_7z_process;
-    main_desktop->theme_color = &theme_color;
-    main_desktop->theme_background_color = &theme_background_color;
-    main_desktop->theme_text_color = &theme_text_color;
-    main_desktop->select_text_color = &select_text_color;
-    main_desktop->disabled_text_color = &disabled_text_color;
-    main_desktop->checked_icon_path = &checked_icon_path;
+    main_desktop->compressor_extract_process                = &compressor_extract_process               ;
+    main_desktop->compressor_extract_here_process           = &compressor_extract_here_process          ;
+    main_desktop->compressor_extract_to_specifypath_process = &compressor_extract_to_specifypath_process;
 
-    background->theme_color = &theme_color;
-    background->theme_background_color = &theme_background_color;
-    background->theme_text_color = &theme_text_color;
-    background->select_text_color = &select_text_color;
-    background->disabled_text_color = &disabled_text_color;
-    background->checked_icon_path = &checked_icon_path;
+    main_desktop->theme_color                    = &theme_color                   ;
+    main_desktop->theme_background_color         = &theme_background_color        ;
+    main_desktop->theme_text_color               = &theme_text_color              ;
+    main_desktop->select_text_color              = &select_text_color             ;
+    main_desktop->disabled_text_color            = &disabled_text_color           ;
+    main_desktop->checked_icon_path              = &checked_icon_path             ;
+    main_desktop->checked_and_selected_icon_path = &checked_and_selected_icon_path;
+    main_desktop->radius                         = &radius                        ;
+    main_desktop->icon_size                      = &icon_size                     ;
+    main_desktop->separator_color                = &separator_color               ;
+    main_desktop->min_width                      = &min_width                     ;
+    main_desktop->on_blurring_type               = &on_blurring_type              ;
+    main_desktop->text_font                      = &text_font                     ;
+    main_desktop->menu_outline_color             = &menu_outline_color            ;
+    main_desktop->menu_outline_width             = &menu_outline_width            ;
+    main_desktop->blur_radius                    = &blur_radius                   ;
+    main_desktop->highlight_color                = &highlight_color               ;
+
+    main_desktop->save_data_in_tmp = &save_data_in_tmp;
+
+
+    background->theme_color                    = &theme_color                   ;
+    background->theme_background_color         = &theme_background_color        ;
+    background->theme_text_color               = &theme_text_color              ;
+    background->select_text_color              = &select_text_color             ;
+    background->disabled_text_color            = &disabled_text_color           ;
+    background->checked_icon_path              = &checked_icon_path             ;
+    background->checked_and_selected_icon_path = &checked_and_selected_icon_path;
+    background->radius                         = &radius                        ;
+    background->icon_size                      = &icon_size                     ;
+    background->separator_color                = &separator_color               ;
+    background->min_width                      = &min_width                     ;
+    background->on_blurring_type               = &on_blurring_type              ;
+    background->text_font                      = &text_font                     ;
+    background->menu_outline_color             = &menu_outline_color            ;
+    background->menu_outline_width             = &menu_outline_width            ;
+    background->blur_radius                    = &blur_radius                   ;
+    background->highlight_color                = &highlight_color               ;
 
     if (app)
     {
@@ -170,6 +188,7 @@ All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_pa
     }
     background->btnCheck->signal_delta_time = keyscan_timer;
     experimental_settings->update_data();
+    Update_Icon_Theme();
     Move_To_Workspace(workspace);
     show();
     connect(stay_on_top_timer, &QTimer::timeout, this, [=]
@@ -238,21 +257,9 @@ All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_pa
         background->btnCheck->signal_delta_time = keyscan_timer;
         Refresh_geometry(screen_geometry);
         Move_To_Workspace(workspace);
-        setStyleSheet(QString("QMenu{border-radius:10px 10px;background:rgba(%1,%2,%3,%4);margin:0px -1px 0px -1px;padding-top:8px;padding-bottom:8px;icon-size:20px;border-radius:10px 10px}"
-                              "QMenu::item{color:rgba(%5,%6,%7,%8);background:rgba(0,0,0,0);}"
-                              "QMenu::item:disabled{color:rgba(%9,%10,%11,%12)}"
-                              "QMenu::item:selected{color:rgba(%13,%14,%15,%16);background:rgba(%17,%18,%19,%20)}"
-                              "QMenu::indicator{width: 20px; height 20px; background: transparent;}"
-                              "QMenu::indicator:checked{image: url(%21);}"
-                              "QMenu::separator{background:rgba(150,150,150,125)}")
-                      .arg(theme_background_color.red()).arg(theme_background_color.green()).arg(theme_background_color.blue()).arg(theme_background_color.alpha())
-                      .arg(theme_text_color.red()).arg(theme_text_color.green()).arg(theme_text_color.blue()).arg(theme_text_color.alpha())
-                      .arg(disabled_text_color.red()).arg(disabled_text_color.green()).arg(disabled_text_color.blue()).arg(disabled_text_color.alpha())
-                      .arg(select_text_color.red()).arg(select_text_color.green()).arg(select_text_color.blue()).arg(select_text_color.alpha())
-                      .arg(theme_color.red()).arg(theme_color.green()).arg(theme_color.blue()).arg(theme_color.alpha())
-                      .arg(checked_icon_path));
-        main_desktop->update_for_lineedit(theme_color, theme_background_color, theme_text_color, select_text_color, disabled_text_color, checked_icon_path);
-        background->style_update();
+
+        Update_Icon_Theme();
+        update_style();
     });
     connect(main_desktop, &Desktop_Main::keyscan_loaded, this, [=]
     {
@@ -267,21 +274,8 @@ All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_pa
         }
         background->btnCheck->signal_delta_time = keyscan_timer;
         experimental_settings->update_data();
-        setStyleSheet(QString("QMenu{border-radius:10px 10px;background:rgba(%1,%2,%3,%4);margin:0px -1px 0px -1px;padding-top:8px;padding-bottom:8px;icon-size:20px;border-radius:10px 10px}"
-                              "QMenu::item{color:rgba(%5,%6,%7,%8);background:rgba(0,0,0,0);}"
-                              "QMenu::item:disabled{color:rgba(%9,%10,%11,%12)}"
-                              "QMenu::item:selected{color:rgba(%13,%14,%15,%16);background:rgba(%17,%18,%19,%20)}"
-                              "QMenu::indicator{width: 20px; height 20px; background: transparent;}"
-                              "QMenu::indicator:checked{image: url(%21);}"
-                              "QMenu::separator{background:rgba(150,150,150,125)}")
-                      .arg(theme_background_color.red()).arg(theme_background_color.green()).arg(theme_background_color.blue()).arg(theme_background_color.alpha())
-                      .arg(theme_text_color.red()).arg(theme_text_color.green()).arg(theme_text_color.blue()).arg(theme_text_color.alpha())
-                      .arg(disabled_text_color.red()).arg(disabled_text_color.green()).arg(disabled_text_color.blue()).arg(disabled_text_color.alpha())
-                      .arg(select_text_color.red()).arg(select_text_color.green()).arg(select_text_color.blue()).arg(select_text_color.alpha())
-                      .arg(theme_color.red()).arg(theme_color.green()).arg(theme_color.blue()).arg(theme_color.alpha())
-                      .arg(checked_icon_path));
-        main_desktop->update_for_lineedit(theme_color, theme_background_color, theme_text_color, select_text_color, disabled_text_color, checked_icon_path);
-        background->style_update();
+
+        update_style();
     });
     workspace_timer->setInterval(1000);
     connect(workspace_timer, &QTimer::timeout, this, [=]
@@ -295,64 +289,88 @@ All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_pa
     });
     workspace_timer->start();
     Refresh_geometry(screen_geometry);
-    QDBusConnection::sessionBus().connect(
+
+    QDbus_Loader::instance()->connectSignal(
                 "",
                 "/my/Easy_Desktop",
                 "my.Easy_Desktop",
                 "Easy_Desktop",
-                this,
-                SLOT(dbus_slot(QDBusMessage)));//怎么那么奇怪,又能跑了?
+                [this](const QVariantList &args)
+    {
+        dbus_slot(args);
+    });
+
+
     auto_save_timer->setInterval(30000);
+    auto_save_timer->setTimerType(Qt::VeryCoarseTimer);
     connect(auto_save_timer, &QTimer::timeout, this, [=]
     {
-        main_desktop->save("/tmp/Easy_Desktop/backup_config.ini");
+        if (save_data_in_tmp)
+        {
+            My_Linux_Libs::save_BackUp([this](QString name)
+            {
+                main_desktop->save(name);
+            });
+        }
     });
     auto_save_timer->start();
-    setStyleSheet(QString("QMenu{border-radius:10px 10px;background:rgba(%1,%2,%3,%4);margin:0px -1px 0px -1px;padding-top:8px;padding-bottom:8px;icon-size:20px;border-radius:10px 10px}"
-                          "QMenu::item{color:rgba(%5,%6,%7,%8);background:rgba(0,0,0,0);}"
-                          "QMenu::item:disabled{color:rgba(%9,%10,%11,%12)}"
-                          "QMenu::item:selected{color:rgba(%13,%14,%15,%16);background:rgba(%17,%18,%19,%20)}"
-                          "QMenu::indicator{width: 20px; height 20px; background: transparent;}"
-                          "QMenu::indicator:checked{image: url(%21);}"
-                          "QMenu::separator{background:rgba(150,150,150,125)}")
-                  .arg(theme_background_color.red()).arg(theme_background_color.green()).arg(theme_background_color.blue()).arg(theme_background_color.alpha())
-                  .arg(theme_text_color.red()).arg(theme_text_color.green()).arg(theme_text_color.blue()).arg(theme_text_color.alpha())
-                  .arg(disabled_text_color.red()).arg(disabled_text_color.green()).arg(disabled_text_color.blue()).arg(disabled_text_color.alpha())
-                  .arg(select_text_color.red()).arg(select_text_color.green()).arg(select_text_color.blue()).arg(select_text_color.alpha())
-                  .arg(theme_color.red()).arg(theme_color.green()).arg(theme_color.blue()).arg(theme_color.alpha())
-                  .arg(checked_icon_path));
-    main_desktop->update_for_lineedit(theme_color, theme_background_color, theme_text_color, select_text_color, disabled_text_color, checked_icon_path);
-    background->style_update();
+
+    update_style();
 }
-void All_Control::dbus_slot(QDBusMessage message)
+All_Control::~All_Control()
 {
+    if (stay_on_top_timer)
+    {
+        disconnect(stay_on_top_timer, &QTimer::timeout, this, nullptr);
+        stay_on_top_timer->stop();
+    }
+    if (workspace_timer)
+    {
+        disconnect(workspace_timer, &QTimer::timeout, this, nullptr);
+        workspace_timer->stop();
+    }
+    if (auto_save_timer)
+    {
+        disconnect(auto_save_timer, &QTimer::timeout, this, nullptr);
+        auto_save_timer->stop();
+    }
+}
+void All_Control::dbus_slot(const QVariantList &args)
+{
+    if (dbus_id < 0)
+    {
+        return;
+    }
+
     int m_dbus_id;
     QString m_method;
     QStringList m_argument;
-    QList<QVariant> args = message.arguments();
+
     m_dbus_id = args[0].toInt();
     m_method = args[1].toString();
     for (int i = 2; i < args.size(); i++)
     {
         m_argument << args[i].toString();
     }
+
     if (m_dbus_id != dbus_id)
     {
         return;
     }
-    if (m_method == "save")
+
+    if (m_method == "save" || m_method == "S")
     {
         main_desktop->save();
     }
-    else if (m_method == "load")
+    else if (m_method == "load" || m_method == "L")
     {
         main_desktop->load();
     }
-    else if (m_method == "exit")
+    else if (m_method == "exit" || m_method == "E")
     {
         QApplication::exit();
     }
-    else if (m_method == "config")
+    else if (m_method == "config" || m_method == "C")
     {
         if (m_argument.isEmpty())
         {
@@ -362,12 +380,12 @@ void All_Control::dbus_slot(QDBusMessage message)
         main_desktop->load_path = load_path;
         experimental_settings->update_data();
     }
-    else if (m_method == "translation")
+    else if (m_method == "translation" || m_method == "T")
     {
         translation_path = m_argument[0];
         experimental_settings->update_data();
     }
-    else if(m_method == "workspace")
+    else if (m_method == "workspace" || m_method == "WS")
     {
         if (m_argument.isEmpty())
         {
@@ -382,19 +400,19 @@ void All_Control::dbus_slot(QDBusMessage message)
             experimental_settings->update_data();
         }
     }
-    else if (m_method == "geometry")
+    else if (m_method == "geometry" || m_method == "G")
     {
         if (m_argument.isEmpty())
         {
             return;
         }
-        if (m_argument[0] == "true")
+        if (m_argument[0] == "true" || m_argument[0] == "T")
         {
             always_refresh_screen_size = true;
             experimental_settings->update_data();
             return;
         }
-        else if (m_argument[0] == "false")
+        else if (m_argument[0] == "false" || m_argument[0] == "F")
         {
             always_refresh_screen_size = false;
             experimental_settings->update_data();
@@ -404,6 +422,7 @@ void All_Control::dbus_slot(QDBusMessage message)
         {
             always_refresh_screen_size = false;
         }
+
         if (m_argument.count() >= 4)
         {
             int x = m_argument[0].toInt();
@@ -443,7 +462,153 @@ void All_Control::dbus_slot(QDBusMessage message)
             }
         }
     }
-    else if (m_method == "volume_slider")
+    else if (m_method == "library_path" || m_method == "LP")
+    {
+        if (m_argument.count() < 2)
+        {
+            return;
+        }
+        QString name = m_argument[0];
+        QString path = m_argument[1];
+
+        if (name == "Qt5Network")
+        {
+            Global_Loader::defaultPath_Qt5Network = path;
+        }
+        else if (name == "Qt5Pdf")
+        {
+            Global_Loader::defaultPath_Qt5Pdf = path;
+        }
+        else if (name == "Qt5Svg")
+        {
+            Global_Loader::defaultPath_Qt5Svg = path;
+        }
+        else if (name == "KF5WindowSystem")
+        {
+            Global_Loader::defaultPath_KF5WindowSystem = path;
+        }
+        else if (name == "libpulse")
+        {
+            Global_Loader::defaultPath_libpulse = path;
+        }
+        else if (name == "libpulse-simple")
+        {
+            Global_Loader::defaultPath_libpulse_simple = path;
+        }
+        else if (name == "libasound")
+        {
+            Global_Loader::defaultPath_libasound = path;
+        }
+        else if (name == "libcairo")
+        {
+            Global_Loader::defaultPath_libcairo = path;
+        }
+        else if (name == "libarchive")
+        {
+            Global_Loader::defaultPath_libarchive = path;
+        }
+        else if (name == "librsvg")
+        {
+            Global_Loader::defaultPath_librsvg = path;
+        }
+        else if (name == "libglib")
+        {
+            Global_Loader::defaultPath_libglib = path;
+        }
+        else if (name == "dbus-1")
+        {
+            Global_Loader::defaultPath_dbus1 = path;
+        }
+        else if (name == "X11")
+        {
+            Global_Loader::defaultPath_X11 = path;
+        }
+        else if (name == "Xext")
+        {
+            Global_Loader::defaultPath_Xext = path;
+        }
+        else if (name == "Poppler")
+        {
+            Global_Loader::defaultPath_Poppler = path;
+        }
+        else if (name == "libavformat")
+        {
+            Global_Loader::defaultPath_libavformat = path;
+        }
+        else if (name == "libavcodec")
+        {
+            Global_Loader::defaultPath_libavcodec = path;
+        }
+        else if (name == "libavutil")
+        {
+            Global_Loader::defaultPath_libavutil = path;
+        }
+        else if (name == "libswscale")
+        {
+            Global_Loader::defaultPath_libswscale = path;
+        }
+        else if (name == "libswresample")
+        {
+            Global_Loader::defaultPath_libswresample = path;
+        }
+        else if (name == "libavfilter")
+        {
+            Global_Loader::defaultPath_libavfilter = path;
+        }
+
+        experimental_settings->update_data();
+    }
+    else if (m_method == "class_size" || m_method == "CS")
+    {
+        if (m_argument.count() < 2)
+        {
+            return;
+        }
+        QString name = m_argument[0];
+        size_t size = static_cast<size_t>(m_argument[1].toUInt());
+
+        if (name == "QNetworkAccessManager")
+        {
+            Global_Loader::size_QNetworkAccessManager = size;
+        }
+        else if (name == "QNetworkRequest")
+        {
+            Global_Loader::size_QNetworkRequest = size;
+        }
+        else if (name == "QPdfDocument")
+        {
+            Global_Loader::size_QPdfDocument = size;
+        }
+        else if (name == "QPdfPageNavigation")
+        {
+            Global_Loader::size_QPdfPageNavigation = size;
+        }
+        else if (name == "QSvgRenderer")
+        {
+            Global_Loader::size_QSvgRenderer = size;
+        }
+        else if (name == "poppler::image")
+        {
+            Global_Loader::size_poppler_image = size;
+        }
+        else if (name == "poppler::page_renderer")
+        {
+            Global_Loader::size_poppler_page_renderer = size;
+        }
+
+        experimental_settings->update_data();
+    }
+    else if (m_method == "icon_theme" || m_method == "I_T")
+    {
+        if (m_argument.isEmpty())
+        {
+            return;
+        }
+        icon_theme_path = m_argument[0];
+        Update_Icon_Theme();
+        experimental_settings->update_data();
+    }
+    else if (m_method == "volume_slider" || m_method == "V_S")
     {
         if (m_argument.isEmpty())
         {
@@ -452,7 +617,7 @@ void All_Control::dbus_slot(QDBusMessage message)
         int value = m_argument[0].toInt();
         main_desktop->slider_set_volume(value);
     }
-    else if (m_method == "position_slider")
+    else if (m_method == "position_slider" || m_method == "P_S")
     {
         if (m_argument.isEmpty())
         {
@@ -461,7 +626,7 @@ void All_Control::dbus_slot(QDBusMessage message)
         int value = m_argument[0].toInt();
         main_desktop->slider_set_position(value);
     }
-    else if (m_method == "speed_slider")
+    else if (m_method == "speed_slider" || m_method == "S_S")
     {
         if (m_argument.isEmpty())
         {
@@ -470,7 +635,25 @@ void All_Control::dbus_slot(QDBusMessage message)
         int value = m_argument[0].toInt();
         main_desktop->slider_set_speed(value);
     }
-    else if (m_method == "set_wallpaper")
+    else if (m_method == "pitch_slider" || m_method == "Pit_S")
+    {
+        if (m_argument.isEmpty())
+        {
+            return;
+        }
+        int value = m_argument[0].toInt();
+        main_desktop->slider_set_pitch(value);
+    }
+    else if (m_method == "position_slider_qint64" || m_method == "P_S_I64")
+    {
+        if (m_argument.isEmpty())
+        {
+            return;
+        }
+        qint64 value = m_argument[0].toLongLong();
+        main_desktop->slider_set_position_qint64(value);
+    }
+    else if (m_method == "set_wallpaper" || m_method == "S_W")
     {
         if (m_argument.isEmpty())
         {
@@ -479,7 +662,7 @@ void All_Control::dbus_slot(QDBusMessage message)
         int wallpaper_id = m_argument[0].toInt();
         setting_widget->set_wallpaper(wallpaper_id);
     }
-    else if (m_method == "remove_wallpaper")
+    else if (m_method == "remove_wallpaper" || m_method == "R_W")
     {
         if (m_argument.isEmpty())
         {
@@ -488,60 +671,71 @@ void All_Control::dbus_slot(QDBusMessage message)
         int wallpaper_id = m_argument[0].toInt();
         setting_widget->remove_wallpaper(wallpaper_id);
     }
-    else if (m_method == "add_wallpaper")
+    else if (m_method == "add_wallpaper" || m_method == "A_W")
     {
         if (m_argument.count() < 12)
         {
             return;
         }
+
         uint m_id = m_argument[0].toUInt();
         QString m_name = m_argument[1];
         bool m_is_image = true;
-        if (m_argument[2] == "false")
+        if (m_argument[2] == "false" || m_argument[2] == "F")
         {
             m_is_image = false;
         }
         QString m_path = m_argument[3];
         Scale_Type m_scale_type;
-        if (m_argument[4] == "Scale_Type::No")
+        bool ok_4 = false;
+        int res_4 = m_argument[4].toInt(&ok_4);
+        if (ok_4 && res_4 <= 7 && res_4 >= 0)
         {
-            m_scale_type = Scale_Type::No;
-        }
-        else if (m_argument[4] == "Scale_Type::Each")
-        {
-            m_scale_type = Scale_Type::Each;
-        }
-        else if (m_argument[4] == "Scale_Type::Width")
-        {
-            m_scale_type = Scale_Type::Width;
-        }
-        else if (m_argument[4] == "Scale_Type::Height")
-        {
-            m_scale_type = Scale_Type::Height;
-        }
-        else if (m_argument[4] == "Scale_Type::Short")
-        {
-            m_scale_type = Scale_Type::Short;
-        }
-        else if (m_argument[4] == "Scale_Type::Long")
-        {
-            m_scale_type = Scale_Type::Long;
-        }
-        else if (m_argument[4] == "Scale_Type::User")
-        {
-            m_scale_type = Scale_Type::User;
+            m_scale_type = static_cast<Scale_Type>(res_4);
         }
         else
         {
-            m_scale_type = Scale_Type::Full;
+            if (m_argument[4] == "Scale_Type::No")
+            {
+                m_scale_type = Scale_Type::No;
+            }
+            else if (m_argument[4] == "Scale_Type::Each")
+            {
+                m_scale_type = Scale_Type::Each;
+            }
+            else if (m_argument[4] == "Scale_Type::Width")
+            {
+                m_scale_type = Scale_Type::Width;
+            }
+            else if (m_argument[4] == "Scale_Type::Height")
+            {
+                m_scale_type = Scale_Type::Height;
+            }
+            else if (m_argument[4] == "Scale_Type::Short")
+            {
+                m_scale_type = Scale_Type::Short;
+            }
+            else if (m_argument[4] == "Scale_Type::Long")
+            {
+                m_scale_type = Scale_Type::Long;
+            }
+            else if (m_argument[4] == "Scale_Type::User")
+            {
+                m_scale_type = Scale_Type::User;
+            }
+            else
+            {
+                m_scale_type = Scale_Type::Full;
+            }
         }
+
         bool m_center = true;
-        if (m_argument[5] == "false")
+        if (m_argument[5] == "false" || m_argument[5] == "F")
         {
             m_center = false;
         }
         bool m_mouse_effect = false;
-        if (m_argument[6] == "true")
+        if (m_argument[6] == "true" || m_argument[6] == "T")
         {
             m_mouse_effect = true;
         }
@@ -550,20 +744,29 @@ void All_Control::dbus_slot(QDBusMessage message)
         int m_delta_x = m_argument[9].toInt();
         int m_delta_y = m_argument[10].toInt();
         bool m_on_Antialiasing = true;
-        if (m_argument[11] == "false")
+        if (m_argument[11] == "false" || m_argument[11] == "F")
         {
             m_on_Antialiasing = false;
         }
         Mouse_Control_Type mouse_control_type = Mouse_Control_Type::Follow_Desktop;
         if (m_argument.count() > 12)
         {
-            if (m_argument[12] == "Mouse_Control_Type::Follow_Wallpaper")
+            bool ok_12 = false;
+            int res_12 = m_argument[12].toInt(&ok_12);
+            if (ok_12 && res_12 >= 0 && res_12 <= 1)
             {
-                mouse_control_type = Mouse_Control_Type::Follow_Wallpaper;
+                mouse_control_type = static_cast<Mouse_Control_Type>(res_12);
             }
             else
             {
-                mouse_control_type = Mouse_Control_Type::Follow_Desktop;
+                if (m_argument[12] == "Mouse_Control_Type::Follow_Wallpaper")
+                {
+                    mouse_control_type = Mouse_Control_Type::Follow_Wallpaper;
+                }
+                else
+                {
+                    mouse_control_type = Mouse_Control_Type::Follow_Desktop;
+                }
             }
         }
         int wallpaper_width = 0;
@@ -576,7 +779,28 @@ void All_Control::dbus_slot(QDBusMessage message)
         {
             wallpaper_height = m_argument[14].toInt();
         }
-        setting_widget->add_wallpaper(m_id, m_name, m_is_image, m_path, m_scale_type, m_center, m_mouse_effect,
+        int wallpaper_type = 0;
+        if (m_argument.count() > 15)
+        {
+            wallpaper_type = m_argument[15].toInt();
+        }
+        else
+        {
+            if (m_path.endsWith(".so", Qt::CaseInsensitive))
+            {
+                wallpaper_type = 2;
+            }
+            else if (m_is_image)
+            {
+                wallpaper_type = 0;
+            }
+            else
+            {
+                wallpaper_type = 1;
+            }
+        }
+
+        setting_widget->add_wallpaper(m_id, m_name, m_is_image, wallpaper_type, m_path, m_scale_type, m_center, m_mouse_effect,
                                       m_k_mouse_move_width, m_k_mouse_move_height, m_delta_x, m_delta_y,
                                       m_on_Antialiasing, mouse_control_type, wallpaper_width, wallpaper_height);
     }
@@ -607,6 +831,160 @@ void All_Control::Refresh_geometry(QRect geometry)
     main_desktop->geometry_change();
     background->geometry_change();
     //
+}
+void All_Control::Update_Icon_Theme()
+{
+    if (!m_icon_theme_default_cached)
+    {
+        m_default_icon_theme_name     = QIcon::themeName();
+        m_default_icon_search_paths   = QIcon::themeSearchPaths();
+        m_default_icon_fallback_paths = QIcon::fallbackSearchPaths();
+        m_icon_theme_default_cached   = true;
+    }
+
+    if (icon_theme_path.isEmpty())
+    {
+        if (!m_icon_theme_customized)
+        {
+            return;
+        }
+        QIcon::setThemeSearchPaths(m_default_icon_search_paths);
+        QIcon::setFallbackSearchPaths(m_default_icon_fallback_paths);
+        if (!m_default_icon_theme_name.isEmpty())
+        {
+            QIcon::setThemeName(m_default_icon_theme_name);
+        }
+        m_icon_theme_customized = false;
+        StyleUpdate_Sender::instance()->StyleUpdate();
+        return;
+    }
+
+    QStringList raw_paths = icon_theme_path.split("|", Qt::SkipEmptyParts);
+    if (raw_paths.isEmpty())
+    {
+        if (!m_icon_theme_customized)
+        {
+            return;
+        }
+        QIcon::setThemeSearchPaths(m_default_icon_search_paths);
+        QIcon::setFallbackSearchPaths(m_default_icon_fallback_paths);
+        if (!m_default_icon_theme_name.isEmpty())
+        {
+            QIcon::setThemeName(m_default_icon_theme_name);
+        }
+        m_icon_theme_customized = false;
+        StyleUpdate_Sender::instance()->StyleUpdate();
+        return;
+    }
+
+    QStringList search_paths;
+    QString auto_theme_name = "";
+
+    for (int i = 0; i < raw_paths.size(); ++i)
+    {
+        QString p = raw_paths[i].trimmed();
+        while (p.length() > 1 && p.endsWith("/"))
+        {
+            p.chop(1);
+        }
+        if (p.isEmpty())
+        {
+            continue;
+        }
+
+        if (QFileInfo::exists(p + "/index.theme"))
+        {
+            if (auto_theme_name.isEmpty())
+            {
+                auto_theme_name = QDir(p).dirName();
+            }
+            QString parent = QFileInfo(p).absolutePath();
+            if (!search_paths.contains(parent))
+            {
+                search_paths.append(parent);
+            }
+        }
+        else
+        {
+            if (!search_paths.contains(p))
+            {
+                search_paths.append(p);
+            }
+            if (auto_theme_name.isEmpty())
+            {
+                QDir dir(p);
+                QStringList subs = dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+                for (int j = 0; j < subs.size(); ++j)
+                {
+                    if (QFileInfo::exists(p + "/" + subs[j] + "/index.theme"))
+                    {
+                        auto_theme_name = subs[j];
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    for (int i = 0; i < m_default_icon_search_paths.size(); ++i)
+    {
+        if (!search_paths.contains(m_default_icon_search_paths[i]))
+        {
+            search_paths.append(m_default_icon_search_paths[i]);
+        }
+    }
+
+    QIcon::setThemeSearchPaths(search_paths);
+    QIcon::setFallbackSearchPaths(search_paths);
+
+#if QT_VERSION >= QT_VERSION_CHECK(5, 12, 0)
+    if (!m_default_icon_theme_name.isEmpty())
+    {
+        QIcon::setFallbackThemeName(m_default_icon_theme_name);
+    }
+#endif
+
+    if (!auto_theme_name.isEmpty())
+    {
+        QIcon::setThemeName(auto_theme_name);
+    }
+
+    m_icon_theme_customized = true;
+
+    StyleUpdate_Sender::instance()->StyleUpdate();
+}
+void All_Control::update_style()
+{
+    MenuStyle::instance()->setMenuStyle(theme_color
+                                        , theme_background_color
+                                        , theme_text_color
+                                        , select_text_color
+                                        , disabled_text_color
+                                        , checked_icon_path
+                                        , checked_and_selected_icon_path
+                                        , radius
+                                        , icon_size
+                                        , separator_color
+                                        , min_width
+                                        , on_blurring_type
+                                        , text_font
+                                        , menu_outline_color
+                                        , menu_outline_width
+                                        , blur_radius
+                                        );
+
+    if (app)
+    {
+        QPalette pal = app->palette();
+        pal.setColor(QPalette::Highlight, highlight_color);
+        app->setPalette(pal);
+    }
+
+    StyleUpdate_Sender::instance()->StyleUpdate();//用于通知一些不好传递的位置,更新highlight
+
+
+    main_desktop->update_style_for_plugin();
+    background->style_update();
 }
 void All_Control::Update_Widget()
 {

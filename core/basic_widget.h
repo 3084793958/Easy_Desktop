@@ -1,8 +1,15 @@
 #ifndef BASIC_WIDGET_H
 #define BASIC_WIDGET_H
-#include <QtWidgets>
-#include "core/tools/my_x11_libs.h"
-#include "core/tools/trans_action.h"
+
+#include "core/tools/trans/trans_action.h"
+#include "core/select/select_signal.h"
+
+#include <QSettings>
+#include <QVariant>
+#include <QWidget>
+#include <QMouseEvent>
+#include <QList>
+
 enum class Towards
 {
     No,
@@ -15,6 +22,7 @@ enum class Towards
     Bottom_Left,
     Bottom_Right
 };
+
 enum class Button_Pos
 {
     Top_Left,
@@ -22,33 +30,21 @@ enum class Button_Pos
     Bottom_Left,
     Bottom_Right
 };
-class Basic_Widget;
-class Desktop_Main_MouseSig_Event : public QWidget
+
+class Container;
+class Carrier_Geometry_Host;
+
+class Basic_Widget : public QWidget
 {
     Q_OBJECT
 public:
-    explicit Desktop_Main_MouseSig_Event(QWidget *parent) : QWidget(parent) {}
-    virtual ~Desktop_Main_MouseSig_Event() {}
+    explicit Basic_Widget(QWidget *parent);
+    ~Basic_Widget() override;
 
-    virtual void select_mousePressEvent(QMouseEvent *, Basic_Widget *) {}
-    virtual void select_mouseReleaseEvent(QMouseEvent *, Basic_Widget *) {}
-    virtual void select_mouseMoveEvent(QMouseEvent *, Basic_Widget *) {}
-    virtual void select_closeEvent(Basic_Widget *, bool &) {}
-
-    virtual void select_moveToPage(int &, Basic_Widget *) {}
-    virtual void select_setRadius(int &, Basic_Widget *) {}
-    virtual void select_setBackgroundColor(QList<QColor>, Basic_Widget *) {}
-    virtual void select_setShowCloseButton(bool &, Basic_Widget *) {}
-    virtual void select_setCloseButtonPos(Button_Pos &, Basic_Widget *) {}
-    virtual void select_setAllowSelectButton(Basic_Widget *) {}
-    virtual void select_setSelectButtonPos(Button_Pos &, Basic_Widget *) {}
-    virtual void select_setPos(QPoint &, Basic_Widget *) {}
-    virtual void select_setSize(QRect &, QRect &, Basic_Widget *) {}
-};
-class Basic_Widget : public Desktop_Main_MouseSig_Event//这里要给My_ProcessCarrier用
-{
-    Q_OBJECT
-public:
+    // --------------------------------------------------------
+    // 信号分发
+    // --------------------------------------------------------
+    virtual void dispatch_signal(Signal signal, QVariant data);
     virtual void sig_mousePressEvent(QMouseEvent *event);
     virtual void sig_mouseReleaseEvent(QMouseEvent *event);
     virtual void sig_mouseMoveEvent(QMouseEvent *event);
@@ -62,49 +58,80 @@ public:
     virtual void sig_setSelectButtonPos(Button_Pos &pos);
     virtual void sig_setPos(QPoint &delta_pos);
     virtual void sig_setSize(QRect &old_geometry, QRect &new_geometry);
-signals:
-    void sig_select_mousePressEvent(QMouseEvent *event, Basic_Widget *sender);
-    void sig_select_mouseReleaseEvent(QMouseEvent *event, Basic_Widget *sender);
-    void sig_select_mouseMoveEvent(QMouseEvent *event, Basic_Widget *sender);
-    void sig_select_closeEvent(Basic_Widget *sender, bool &send);
+    virtual void sig_run();
+    virtual void sig_openWay();
+    virtual void sig_openPath();
+    virtual void sig_showInfo();
+    virtual void sig_openInTerminal();
 
-    void sig_select_moveToPage(int &page, Basic_Widget *sender);
-    void sig_select_setRadius(int &radius, Basic_Widget *sender);
-    void sig_select_setBackgroundColor(QList<QColor> colors, Basic_Widget *sender);
-    void sig_select_setShowCloseButton(bool &show, Basic_Widget *sender);
-    void sig_select_setCloseButtonPos(Button_Pos &pos, Basic_Widget *sender);
-    void sig_select_setAllowSelectButton(Basic_Widget *sender);
-    void sig_select_setSelectButtonPos(Button_Pos &pos, Basic_Widget *sender);
-    void sig_select_setPos(QPoint &delta_pos, Basic_Widget *sender);
-    void sig_select_setSize(QRect &old_geometry, QRect &new_geometry, Basic_Widget *sender);
-
-public:
-    explicit Basic_Widget(QWidget *parent);
-    ~Basic_Widget();
-    QWidget* get_self();
+    // --------------------------------------------------------
+    // 几何与尺寸
+    // --------------------------------------------------------
+    QWidget *get_self();
     void resize(int w, int h);
     void resize(QSize size);
     void setParent(QWidget *parent);
     void setGeometry(QRect rect);
+
+    // --------------------------------------------------------
+    // 背景与选中
+    // --------------------------------------------------------
+    void Update_Background();
+    bool set_select(bool select);
+    bool is_select();
+    bool is_pressed() const;
+    void clear_pressed_state();
+
+    // --------------------------------------------------------
+    // 页与配置
+    // --------------------------------------------------------
     void set_now_page(int *m_now_page);
     void set_desktop_number(int *m_desktop_number);
     void set_basic_list(QList<QWidget *> *m_basic_list);
-    void Update_Background();
-    bool set_select(bool select);
-public:
+
+    // --------------------------------------------------------
+    // 载体几何宿主
+    // --------------------------------------------------------
+    virtual void set_geometry_host(Carrier_Geometry_Host *host);
+    Carrier_Geometry_Host *geometry_host() const;
+    int get_z_index() const;
+    void set_z_index(int z);
+    void update_z_order();
+
+    // --------------------------------------------------------
+    // 关闭前钩子
+    // --------------------------------------------------------
+    virtual void before_delete();
+
+    // --------------------------------------------------------
+    // 序列化
+    // --------------------------------------------------------
     virtual void save(QSettings *settings);
     virtual void load(QSettings *settings);
-    virtual void save(QSettings *settings, QString Token);//由于很多派生类已经写死了virtual void save(QSettings *settings);,不可能加个QString Token.
+    virtual void save(QSettings *settings, QString Token);
     virtual void load(QSettings *settings, QString Token);
-    virtual void set_icon(QString checked_icon_path);
+
 signals:
     void close_signals();
     void size_changed(QSize size);
+    void z_index_changed(int old_z, int new_z);
+    void pressed_changed(bool pressed);
+
 public:
+    // --------------------------------------------------------
+    // 基础菜单
+    // --------------------------------------------------------
     QMenu *basic_control = new Trans_Menu(tr("基础操作"), "基础操作", this->metaObject()->className(), this);
     QAction *move_to_page_action = new Trans_Action(tr("移动到页"), "移动到页", this->metaObject()->className(), this);
     QAction *set_background_radius = new Trans_Action(tr("设置圆角大小"), "设置圆角大小", this->metaObject()->className(), this);
     QAction *set_background_color = new Trans_Action(tr("设置背景颜色"), "设置背景颜色", this->metaObject()->className(), this);
+    QAction *set_pos_action = new Trans_Action(tr("设置位置"), "设置位置", this->metaObject()->className(), this);
+    QAction *set_size_action = new Trans_Action(tr("设置大小"), "设置大小", this->metaObject()->className(), this);
+    QAction *close_action = new Trans_Action(tr("关闭窗口"), "关闭窗口", this->metaObject()->className(), this);
+
+    // --------------------------------------------------------
+    // 关闭按钮
+    // --------------------------------------------------------
     QAction *show_close_button = new Trans_Action(tr("显示关闭窗口按钮"), "显示关闭窗口按钮", this->metaObject()->className(), this);
     QMenu *close_button_pos_menu = new Trans_Menu(tr("关闭窗口按钮位置"), "关闭窗口按钮位置", this->metaObject()->className(), this);
     QAction *close_button_pos_top_left = new Trans_Action(tr("左上"), "左上", this->metaObject()->className(), this);
@@ -112,6 +139,11 @@ public:
     QAction *close_button_pos_bottom_left = new Trans_Action(tr("左下"), "左下", this->metaObject()->className(), this);
     QAction *close_button_pos_bottom_right = new Trans_Action(tr("右下"), "右下", this->metaObject()->className(), this);
     Button_Pos close_button_pos = Button_Pos::Top_Right;
+    QPushButton *close_button = new Trans_PushButton(tr("×"), "×", this->metaObject()->className(), this);
+
+    // --------------------------------------------------------
+    // 选择按钮
+    // --------------------------------------------------------
     QAction *show_select_button = new Trans_Action(tr("允许选择"), "允许选择", this->metaObject()->className(), this);
     QMenu *select_button_pos_menu = new Trans_Menu(tr("选择按钮位置"), "选择按钮位置", this->metaObject()->className(), this);
     QAction *select_button_pos_top_left = new Trans_Action(tr("左上"), "左上", this->metaObject()->className(), this);
@@ -119,39 +151,79 @@ public:
     QAction *select_button_pos_bottom_left = new Trans_Action(tr("左下"), "左下", this->metaObject()->className(), this);
     QAction *select_button_pos_bottom_right = new Trans_Action(tr("右下"), "右下", this->metaObject()->className(), this);
     Button_Pos select_button_pos = Button_Pos::Top_Left;
-    void update_close_button_pos();
-    QAction *set_pos_action = new Trans_Action(tr("设置位置"), "设置位置", this->metaObject()->className(), this);
-    QAction *set_size_action = new Trans_Action(tr("设置大小"), "设置大小", this->metaObject()->className(), this);
-    QAction *close_action = new Trans_Action(tr("关闭窗口"), "关闭窗口", this->metaObject()->className(), this);
-    QPushButton *close_button = new Trans_PushButton(tr("×"), "×", this->metaObject()->className(), this);
     QPushButton *select_button = new QPushButton(this);
+    void update_close_button_pos();
+
+    // --------------------------------------------------------
+    // 载体状态
+    // --------------------------------------------------------
+    bool in_carrier = false;
+    int  current_carrier = -1;
+    bool is_attachment = false;
+
 protected:
+    // --------------------------------------------------------
+    // 页与配置
+    // --------------------------------------------------------
     void moveToDesktop(int index);
+    int *now_page = nullptr;
+    int *desktop_number = nullptr;
+    QList<QWidget *> *basic_list = nullptr;
+
+    // --------------------------------------------------------
+    // 菜单与操作
+    // --------------------------------------------------------
     void basic_context(QMenu *menu);
     void basic_action_func(QAction *action);
-    int *now_page;
-    int *desktop_number;
-    QList<QWidget *> *basic_list;
+
+    // --------------------------------------------------------
+    // 关闭与选中
+    // --------------------------------------------------------
     bool auto_close = true;
     bool select_tags = false;
-protected:
+
+    // --------------------------------------------------------
+    // 背景外观
+    // --------------------------------------------------------
     int background_radius = 10;
-    QColor background_color = QColor(0,0,0,50);
+    QColor background_color = QColor(0, 0, 0, 50);
+    virtual void background_changed();
+
+    // --------------------------------------------------------
+    // 载体交互
+    // --------------------------------------------------------
+    bool shift_dragging = false;
+    void resolve_shift_drop(QPoint global_pos);
+    Container *find_target_carrier(Basic_Widget *exclude, QPoint global_pos);
+    bool ask_batch_apply(const QString &operation_name);
+
+    // --------------------------------------------------------
+    // 鼠标事件
+    // --------------------------------------------------------
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+
 private:
+    // --------------------------------------------------------
+    // 鼠标内部状态
+    // --------------------------------------------------------
     QWidget *background = new QWidget(this);
     QPoint press_point;
     bool on_press = false;
     Towards press_towards = Towards::No;
     QPoint resize_point;
     bool press_resize = false;
-protected:
-    Desktop_Main_MouseSig_Event *save_sig_ptr = nullptr;
-private:
     Towards get_towards(QPoint point, QRect rect);
-protected:
-    virtual void mousePressEvent(QMouseEvent *event);
-    virtual void mouseReleaseEvent(QMouseEvent *event);
-    virtual void mouseMoveEvent(QMouseEvent *event);
+
+    void set_on_press(bool pressed);
+    bool m_dragging_by_proxy = false;
+
+    // --------------------------------------------------------
+    // 载体几何宿主
+    // --------------------------------------------------------
+    Carrier_Geometry_Host *m_geometry_host = nullptr;
+    int m_z_index = 0;
 };
 
 #endif // BASIC_WIDGET_H

@@ -5,8 +5,14 @@
 #include <unistd.h>
 #include <stdint.h>
 #include <errno.h>
-Visual_NET_Chart::Visual_NET_Chart(QWidget *parent)
-    :Visual_Basic_Chart(parent)
+#include "core/dialog/single_int_dialog.h"
+#include "core/dialog/two_color_dialog.h"
+#include "core/dialog/double_font_dialog.h"
+#include <QContextMenuEvent>
+#include <math.h>
+#include "core/tools/my_linux_libs.h"
+Visual_NET_Chart::Visual_NET_Chart(QWidget *parent, bool old_style)
+    :Visual_Basic_Chart(parent, old_style)
 {
     chart->addSeries(sec_series);
     this->background_color = QColor(255,255,255,50);
@@ -22,15 +28,22 @@ Visual_NET_Chart::Visual_NET_Chart(QWidget *parent)
     menu->addAction(set_vector_long);
     set_axis->addAction(same_axis);
     set_axis->addAction(unsame_axis);
-    same_axis->setIcon(QIcon(":/base/this.svg"));
-    same_axis->setIconVisibleInMenu(true);
-    unsame_axis->setIcon(QIcon(":/base/this.svg"));
-    unsame_axis->setIconVisibleInMenu(false);
+    same_axis->setCheckable(true);
+    same_axis->setChecked(true);
+    unsame_axis->setCheckable(true);
+    unsame_axis->setChecked(false);
     menu->addMenu(set_axis);
     menu->addSeparator();
     menu->addAction(set_text_font);
     menu->addAction(set_line_color);
+    menu->addSeparator();
+    menu->addAction(visual_chart_set);
+    menu->addSeparator();
     basic_context(menu);
+
+    axisX->setLabelsFont(font);
+    axisY->setLabelsFont(font);
+
     updateTimer->setInterval(update_time);
     connect(updateTimer, &QTimer::timeout, this, &Visual_NET_Chart::timeout_slot);
     show();
@@ -40,7 +53,7 @@ Visual_NET_Chart::Visual_NET_Chart(QWidget *parent)
 void Visual_NET_Chart::timeout_slot()
     {
         updateTimer->setInterval(update_time);
-        get_net_data();
+        My_Linux_Libs::get_net_data(last_Tra, last_Rec, new_Tra, new_Rec);
         if (last_Tra == 0)
         {
             return;
@@ -163,48 +176,29 @@ void Visual_NET_Chart::timeout_slot()
     }
 Visual_NET_Chart::~Visual_NET_Chart()
 {
+    if (updateTimer)
+    {
+        disconnect(updateTimer, &QTimer::timeout, this, nullptr);
+        updateTimer->stop();
+    }
     if (visual_net_chart_list)
     {
         visual_net_chart_list->removeOne(this);
     }
 }
-void Visual_NET_Chart::get_net_data()
-{
-    FILE *fp = fopen("/proc/net/dev", "r");
-    if (!fp) return;
-    char line[512];
-    fgets(line, sizeof(line), fp);
-    fgets(line, sizeof(line), fp);//跳行
-    last_Tra = new_Tra;
-    last_Rec = new_Rec;
-    new_Tra = 0;
-    new_Rec = 0;
-    while (fgets(line, sizeof(line), fp))
-    {
-        if (strncmp(line, "lo:", 3) == 0)
-        {
-            continue;
-        }
-        unsigned long long Rec_data = 0, Tra_data = 0;
-        sscanf(line, "%*s %llu %*u %*u %*u %*u %*u %*u %*u %llu %*u", &Rec_data, &Tra_data);
-        new_Tra += Tra_data;
-        new_Rec += Rec_data;
-    }
-    if (fp) fclose(fp);
-}
 void Visual_NET_Chart::save(QSettings *settings)
 {
-    Basic_Widget::save(settings);
-    settings->setValue("update_time", update_time);
-    settings->setValue("vector_long", vector_long);
-    settings->setValue("axis_type", axis_type);
-    settings->setValue("line1_color", line1_color.rgba());
-    settings->setValue("line2_color", line2_color.rgba());
+    Visual_Basic_Chart::save(settings);
+    if (update_time != 1000) settings->setValue("update_time", update_time);
+    if (vector_long != 60) settings->setValue("vector_long", vector_long);
+    if (axis_type != 1) settings->setValue("axis_type", axis_type);
+    if (line1_color.rgba() != QColor(254, 170, 142, 255).rgba()) settings->setValue("line1_color", line1_color.rgba());
+    if (line2_color.rgba() != QColor(198, 255, 230, 255).rgba()) settings->setValue("line2_color", line2_color.rgba());
     settings->setValue("font", font);
 }
 void Visual_NET_Chart::load(QSettings *settings)
 {
-    Basic_Widget::load(settings);
+    Visual_Basic_Chart::load(settings);
     update_time = settings->value("update_time", 1000).toInt();
     vector_long = settings->value("vector_long", 60).toInt();
     axis_type = settings->value("axis_type", 1).toInt();
@@ -217,21 +211,15 @@ void Visual_NET_Chart::load(QSettings *settings)
     axisY->setLabelsFont(font);
     if (axis_type == 0)
     {
-        same_axis->setIconVisibleInMenu(true);
-        unsame_axis->setIconVisibleInMenu(false);
+        same_axis->setChecked(true);
+        unsame_axis->setChecked(false);
     }
     else
     {
-        same_axis->setIconVisibleInMenu(false);
-        unsame_axis->setIconVisibleInMenu(true);
+        same_axis->setChecked(false);
+        unsame_axis->setChecked(true);
     }
     timeout_slot();
-}
-void Visual_NET_Chart::set_icon(QString checked_icon_path)
-{
-    same_axis->setIcon(QIcon(checked_icon_path));
-    unsame_axis->setIcon(QIcon(checked_icon_path));
-    Basic_Widget::set_icon(checked_icon_path);
 }
 void Visual_NET_Chart::contextMenuEvent(QContextMenuEvent *event)
 {
@@ -246,77 +234,60 @@ void Visual_NET_Chart::contextMenuEvent(QContextMenuEvent *event)
     }
     else if (know_what == set_update_time)
     {
-        bool ok = false;
-        int time = QInputDialog::getInt(nullptr, tr("获取数值"), tr("侦测间隔(ms)"), update_time, 1, 2147483647, 100, &ok);
-        if (!ok)
+        Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取侦测间隔", "侦测间隔(ms)", staticMetaObject.className()}, {tr("获取数值"), tr("获取侦测间隔"), tr("侦测间隔(ms)")},
+        {1, update_time, 100, 2147483647}, [this](int time)
         {
-            return;
-        }
-        update_time = time;
-        timeout_slot();
+            update_time = time;
+            timeout_slot();
+        }, nullptr);
     }
     else if (know_what == set_vector_long)
     {
-        bool ok = false;
-        int time = QInputDialog::getInt(nullptr, tr("获取数值"), tr("数据点数量"), vector_long, 1, 2147483647, 10, &ok);
-        if (!ok)
+        Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取数据点数量", "数据点数量", staticMetaObject.className()}, {tr("获取数值"), tr("获取数据点数量"), tr("数据点数量")},
+        {1, vector_long, 10, 2147483647}, [this](int time)
         {
-            return;
-        }
-        vector_long = time;
-        timeout_slot();
+            vector_long = time;
+            timeout_slot();
+        }, nullptr);
     }
     else if (know_what == set_text_font)
     {
-        bool ok = false;
-        QFont g_font = QFontDialog::getFont(&ok, font, nullptr);
-        if (!ok)
+        Double_Font_Dialog::showDialog(nullptr, font, [this](QFont g_font)
         {
-            return;
-        }
-        font = g_font;
-        axisX->setLabelsFont(font);
-        axisY->setLabelsFont(font);
+            font = g_font;
+            axisX->setLabelsFont(font);
+            axisY->setLabelsFont(font);
+        }, nullptr);
     }
     else if (know_what == set_line_color)
     {
-        QMessageBox::information(nullptr, tr("设置下行颜色"), tr("设置下行颜色"));
-        QColorDialog colorDialog;
-        colorDialog.setOption(QColorDialog::ShowAlphaChannel);
-        colorDialog.setCurrentColor(line1_color);
-        colorDialog.setParent(nullptr);
-        colorDialog.setWindowTitle(tr("获取颜色"));
-        if (colorDialog.exec() != QDialog::Accepted)
+        Two_Color_Dialog::showDialog(nullptr, {"设置颜色", "设置折线颜色", "上行颜色", "下行颜色", staticMetaObject.className()}, {tr("设置颜色"), tr("设置折线颜色"), tr("上行颜色"), tr("下行颜色")},
+                                     line1_color, line2_color, [this](QColor m_line_color, QColor m_sec_line_color)
         {
-            return;
-        }
-        line1_color = colorDialog.currentColor();
-        series->setColor(line1_color);
-        QMessageBox::information(nullptr, tr("设置上行颜色"), tr("设置上行颜色"));
-        colorDialog.setOption(QColorDialog::ShowAlphaChannel);
-        colorDialog.setCurrentColor(line2_color);
-        colorDialog.setParent(nullptr);
-        colorDialog.setWindowTitle(tr("获取颜色"));
-        if (colorDialog.exec() != QDialog::Accepted)
-        {
-            return;
-        }
-        line2_color = colorDialog.currentColor();
-        sec_series->setColor(line2_color);
+            line1_color = m_line_color;
+            line2_color = m_sec_line_color;
+
+            series->setColor(line1_color);
+            sec_series->setColor(line2_color);
+        }, nullptr);
     }
     else if (know_what == same_axis)
     {
         axis_type = 0;
-        same_axis->setIconVisibleInMenu(true);
-        unsame_axis->setIconVisibleInMenu(false);
+        same_axis->setChecked(true);
+        unsame_axis->setChecked(false);
         timeout_slot();
     }
     else if (know_what == unsame_axis)
     {
         axis_type = 1;
-        same_axis->setIconVisibleInMenu(false);
-        unsame_axis->setIconVisibleInMenu(true);
+        same_axis->setChecked(false);
+        unsame_axis->setChecked(true);
         timeout_slot();
+    }
+    else if (know_what == visual_chart_set)
+    {
+        Visual_Chart_Settings_Dialog::showDialog(this, dialog_settings, [this](){update_chart_style();}, nullptr);
     }
     else
     {

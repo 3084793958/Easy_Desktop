@@ -1,17 +1,19 @@
 #ifndef VISUAL_PULSEAUDIO_CHART_H
 #define VISUAL_PULSEAUDIO_CHART_H
 #include "visual_basic_chart.h"
-#include <pulse/pulseaudio.h>
+#include "core/tools/pulse/pulse_audio_backend.h"
+#include <QTimer>
+#include <QFontDatabase>
+#include <QMutex>
 class Visual_PulseAudio_Chart : public Visual_Basic_Chart
 {
     Q_OBJECT
 public:
-    explicit Visual_PulseAudio_Chart(QWidget *parent = nullptr);
+    explicit Visual_PulseAudio_Chart(QWidget *parent = nullptr, bool old_style = false);
     ~Visual_PulseAudio_Chart();
     QList<Visual_PulseAudio_Chart *> *visual_pulseaudio_chart_list;
     virtual void save(QSettings *settings);
     virtual void load(QSettings *settings);
-    virtual void set_icon(QString checked_icon_path);
 private:
     QTimer *pa_timer = new QTimer(this);
     Visual_QLineSeries *sec_series = new Visual_QLineSeries(this);
@@ -43,34 +45,32 @@ private:
     QMenu *set_monitor_type = new Trans_Menu(tr("设置侦测模式"), "设置侦测模式", this->metaObject()->className(), this);
     QAction *output_action = new Trans_Action(tr("扬声器"), "扬声器", this->metaObject()->className(), this);
     QAction *input_action = new Trans_Action(tr("麦克风"), "麦克风", this->metaObject()->className(), this);
+
+    QMenu *set_backend_type = new Trans_Menu(tr("设置后端类型"), "设置后端类型", this->metaObject()->className(), this);
+    QAction *pulseaudio_action = new Trans_Action(tr("PulseAudio"), "PulseAudio", this->metaObject()->className(), this);
+    QAction *alsa_action = new Trans_Action(tr("ALSA"), "ALSA", this->metaObject()->className(), this);
+
     QAction *set_max_can_process = new Trans_Action(tr("单次数据点数"), "单次数据点数", this->metaObject()->className(), this);
     QAction *set_text_font = new Trans_Action(tr("设置字体"), "设置字体", this->metaObject()->className(), this);
     QAction *set_line_color = new Trans_Action(tr("设置折线颜色"), "设置折线颜色", this->metaObject()->className(), this);
+
+    QAction *visual_chart_set = new Trans_Action(tr("图表设置"), "图表设置", this->metaObject()->className(), this);
+
     QMenu *menu = new QMenu(this);
 private:
-    enum class Stream_Type
-    {
-        Input,
-        Output
-    };
     bool get_input = false;
-    bool connecting = true;
-    pa_mainloop *mainloop = nullptr;
-    pa_mainloop_api *mainloop_api = nullptr;
-    pa_context *context = nullptr;
-    pa_stream *main_stream = nullptr;
-    pa_sample_spec input_spec;
-    pa_sample_spec output_spec;
-    char *input_name;
-    char *output_name;
-    int pa_can_process = 2;
-    int pa_now_process = 0;
     void pa_init();
     void pa_delete();
     void pa_update();
     void pa_start_monitor();
-    void pa_start_main_finished(Stream_Type type);
-    static void stream_main_read_callback(pa_stream *p, size_t nbytes, void *userdata);
+
+    void set_backend(bool use_pulseaudio);
+private slots:
+    void onAudioData(const float *left_channel, const float *right_channel, size_t sample_count, int channel);
+private:
+    QMutex dataMutex;
+
+    AudioBackend *backend = nullptr;
 };
 
 #endif // VISUAL_PULSEAUDIO_CHART_H

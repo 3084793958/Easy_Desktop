@@ -2,6 +2,13 @@
 #define MY_PROCESS_CARRIER_H
 #include "basic_widget.h"
 #include "file_widget.h"
+#include "core/select/select_container.h"
+#include "core/select/select_signal.h"
+#include "core/carrier_geometry/carrier_geometry_host.h"
+#include "core/carrier_geometry/carrier_geometry_plugin_root.h"
+#include <QRubberBand>
+#include <QTimer>
+#include <QWheelEvent>
 struct File_Widget_CreateData
 {
     QString filePath;
@@ -19,6 +26,9 @@ enum class Control_Dock_Pos
     Left = 2,
     Right = 3
 };
+
+typedef QPair<QList<Process_Widget *>, Process_Widget *> Moving_Process_Widget;
+
 class Page_Dock_Button : public QPushButton
 {
     Q_OBJECT
@@ -28,6 +38,7 @@ public:
     void set_Now_Page(int *m_now_page);
     void Update_Button();
     void Set_Dock_Pos(Control_Dock_Pos *m_control_dock_pos);
+    void Update_Color_style();
 private:
     int Button_Number;
     int *now_page;
@@ -43,34 +54,88 @@ public:
     void Set_Now_page(int *m_now_page);
     void Changed_Signals();
     void Set_Dock_Pos(Control_Dock_Pos *m_control_dock_pos);
+    void Update_Color_style();
+    void save(QSettings *settings);
+    void load(QSettings *settings);
 private:
     int *Desktop_NUmber;
     int *now_page;
     Control_Dock_Pos *control_dock_pos = nullptr;
     QList<Page_Dock_Button *> Dock_Button_List;
+public:
+    QColor button_color{255, 255, 255, 150};
+    QColor button_pressed_color{255, 255, 255, 200};
+    QColor button_hover_color{255, 255, 255, 150};
+
+    int button_broder_radius = 5;
+    int button_length = 50;
+    int button_space = 20;
+    char my_padding[4];
 };
-class My_Process_Carrier :public Basic_Widget
+
+class My_Process_Carrier : public Basic_Widget, public Container
 {
     Q_OBJECT
 private:
     Control_Dock_Pos control_dock_pos = Control_Dock_Pos::Bottom;
 public:
+    using Drop_Files_Func = std::function<void(
+            QWidget *parent_widget,
+            const QStringList &filenames,
+            QPoint pos_in_parent,
+            int *config_page,
+            int *config_number,
+            QList<QWidget *> *config_list,
+            int self_carrier_id)>;
+
+    void set_drop_files_func(Drop_Files_Func func);
+
     explicit My_Process_Carrier(QWidget *parent);
-    ~My_Process_Carrier();
+    ~My_Process_Carrier() override;
+
+    // Container 接口
+    bool is_selected(Basic_Widget *widget) const override;
+    void add_selected(Basic_Widget *widget) override;
+    void remove_selected(Basic_Widget *widget) override;
+    void clear_selected() override;
+    int  container_id() const override;
+
+    void before_delete() override;
+
+    QWidget *container_widget() const override;
+    bool take_in(Basic_Widget *widget, QPoint pos) override;
+    bool take_out(Basic_Widget *widget) override;
+
+    Carrier_Geometry_Host *container_geometry_host() const override;
+    void rebind_widget_context(Basic_Widget *widget) override;
+
+    // 页接口
+    int page_count() const override;
+    int current_page() const override;
+    bool set_current_page(int page) override;
+    QWidget *page_widget(int page) const override;
+    QList<Basic_Widget *> direct_basic_widgets(int page) const override;
+    int widget_page(Basic_Widget *widget) const override;
+    bool owns_widget(Basic_Widget *widget) const override;
+
     void Update_Basic_Desktop();
     void desktop_Move_Update(int delta_move);
     QList<My_Process_Carrier *> *my_process_carrier_list;
     QList<File_Widget *> *file_widget_list;
     QList<Process_Widget *> *process_widget_list;
-    Process_Widget **process_widget_p;
-    virtual void save(QSettings *settings);
-    virtual void load(QSettings *settings);
+    Moving_Process_Widget *process_widget_p = nullptr;
+    void save(QSettings *settings) override;
+    void load(QSettings *settings) override;
     int save_index_number = 0;
+    int self_carrier_id = -1;
     bool *m_allow_drop;
-    QString *file_open_way_process;
-    QString *file_open_path_process;
-    QString *file_open_info_process;
+    QString *file_open_way_process = nullptr;
+    QString *file_open_path_process = nullptr;
+    QString *file_open_info_process = nullptr;
     QString *terminal_process = nullptr;
+
+    Carrier_Geometry_Host *geometry_host = nullptr;
+    Carrier_Geometry_Plugin_Root *geometry_plugin_root = nullptr;
 private:
     QWidget *Basic_Carrier = new QWidget(this);
 public:
@@ -98,43 +163,36 @@ protected:
     QAction *set_to_bottom_action = new Trans_Action(tr("底部"), "底部", this->metaObject()->className(), this);
     QAction *set_to_left_action = new Trans_Action(tr("左侧"), "左侧", this->metaObject()->className(), this);
     QAction *set_to_right_action = new Trans_Action(tr("右侧"), "右侧", this->metaObject()->className(), this);
+    QAction *set_control_style_action = new Trans_Action(tr("设置控制窗口外观"), "设置控制窗口外观", this->metaObject()->className(), this);
+    QAction *inner_mouse_move_action = new Trans_Action(tr("内视口鼠标移动"), "内视口鼠标移动", this->metaObject()->className(), this);
+    bool inner_mouse_move = true;
+
+    QAction *load_geometry_plugin_action = new Trans_Action(tr("载入几何插件"), "载入几何插件", this->metaObject()->className(), this);
+    QAction *unload_geometry_plugin_action = new Trans_Action(tr("移除几何插件"), "移除几何插件", this->metaObject()->className(), this);
+    QAction *set_geometry_plugin_action = new Trans_Action(tr("设置几何插件"), "设置几何插件", this->metaObject()->className(), this);
+
     void context_solution(QAction *know_what, QPoint pos);
-private:
-    QList<File_Widget_CreateData> m_pendingItems;
-    int m_currentIndex = 0;
-    QTimer *m_createTimer = nullptr;
-private slots:
-    void createNextBatch();
 private:
     void Call_Timer_Move();
     void Timer_End();
-    void contextMenuEvent(QContextMenuEvent *event);
-    void wheelEvent(QWheelEvent *event);
-    void dropEvent(QDropEvent *event);
-    void dragEnterEvent(QDragEnterEvent *event);
+    void contextMenuEvent(QContextMenuEvent *event) override;
+    void wheelEvent(QWheelEvent *event) override;
 private:
     QRubberBand *m_rubberBand = new QRubberBand(QRubberBand::Rectangle, this);
     QPoint origin_pos = QPoint();
     bool setup_rubber = false;
-    char my_padding[7];
-    void mousePressEvent(QMouseEvent *event);
-    void mouseReleaseEvent(QMouseEvent *event);
-    void mouseMoveEvent(QMouseEvent *event);
-    QList<Basic_Widget *> select_basic_widget_list = {};
-private:
-    virtual void select_mousePressEvent(QMouseEvent *event, Basic_Widget *sender);
-    virtual void select_mouseReleaseEvent(QMouseEvent *event, Basic_Widget *sender);
-    virtual void select_mouseMoveEvent(QMouseEvent *event, Basic_Widget *sender);
-    virtual void select_closeEvent(Basic_Widget *sender, bool &send);
-    virtual void select_moveToPage(int &page, Basic_Widget *sender);
-    virtual void select_setRadius(int &radius, Basic_Widget *sender);
-    virtual void select_setBackgroundColor(QList<QColor> colors, Basic_Widget *sender);
-    virtual void select_setShowCloseButton(bool &show, Basic_Widget *sender);
-    virtual void select_setCloseButtonPos(Button_Pos &pos, Basic_Widget *sender);
-    virtual void select_setAllowSelectButton(Basic_Widget *sender);
-    virtual void select_setSelectButtonPos(Button_Pos &pos, Basic_Widget *sender);
-    virtual void select_setPos(QPoint &pos, Basic_Widget *sender);
-    virtual void select_setSize(QRect &old_geometry, QRect &new_geometry, Basic_Widget *sender);
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void box_select(QRect rect);
+    bool is_box_mode() const;
+public:
+    QList<Basic_Widget *> selected_list = {};
+    static QWidget *get_N_parentWidget(QWidget *ptr, int num);
+protected:
+    Drop_Files_Func drop_files_func = nullptr;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
 };
 
 #endif // MY_PROCESS_CARRIER_H

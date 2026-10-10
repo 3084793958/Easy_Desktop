@@ -1,28 +1,406 @@
 #include "file_tree.h"
-#include "core/tools/file_control.h"
+
 #include <QtConcurrent/QtConcurrent>
-#include "core/tools/trans_sender.h"
-My_Tree_View * My_Tree_View::catch_ptr;
-void File_Tree::set_icon(QString checked_icon_path)
+#include <QHeaderView>
+#include <QApplication>
+#include <QContextMenuEvent>
+#include <QFileDialog>
+
+#include "core/tools/trans/trans_sender.h"
+#include "dialog/single_int_dialog.h"
+#include "dialog/two_int_dialog.h"
+#include "core/dialog/file_tree_style_dialog.h"
+#include "core/dialog/double_font_dialog.h"
+#include "core/tools/file/file_control.h"
+#include "core/tools/my_x11_libs.h"
+#include "core/tools/my_linux_libs.h"
+
+#include <QMessageBox>
+#include <QClipboard>
+
+#include "core/carrier_geometry/carrier_geometry_host.h"
+
+namespace
 {
-    single_press_mode_action->setIcon(QIcon(checked_icon_path));
-    show_hidden_action->setIcon(QIcon(checked_icon_path));
-    m_dialog->set_icon(checked_icon_path);
-    preview_file_widget->set_icon(checked_icon_path);
-    set_show_status_bar->setIcon(QIcon(checked_icon_path));
-    preview_file_action->setIcon(QIcon(checked_icon_path));
-    Basic_Widget::set_icon(checked_icon_path);
+Qt::DropAction file_tree_wanted_action(QDropEvent *event, bool from_self)
+{
+    Qt::KeyboardModifiers modifiers = event->keyboardModifiers();
+    if (modifiers & Qt::AltModifier)
+    {
+        return Qt::LinkAction;
+    }
+    if (modifiers & Qt::ShiftModifier)
+    {
+        return Qt::MoveAction;
+    }
+    if (modifiers & Qt::ControlModifier)
+    {
+        return Qt::CopyAction;
+    }
+    return from_self ? Qt::MoveAction : Qt::CopyAction;
 }
-File_Tree::File_Tree(QWidget *parent)
+Qt::DropAction file_tree_possible_action(QDropEvent *event, Qt::DropAction wanted)
+{
+    Qt::DropActions possible = event->possibleActions();
+    if (possible & wanted)
+    {
+        return wanted;
+    }
+    if (possible & Qt::CopyAction)
+    {
+        return Qt::CopyAction;
+    }
+    if (possible & Qt::MoveAction)
+    {
+        return Qt::MoveAction;
+    }
+    if (possible & Qt::LinkAction)
+    {
+        return Qt::LinkAction;
+    }
+    return Qt::IgnoreAction;
+}
+}
+
+File_Tree::File_Tree(QWidget *parent, bool m_use_TreeView)
     :Basic_Widget(parent)
+    ,use_treeView(m_use_TreeView)
 {
     preview_file_widget = new Preview_File_Widget(parent, preview_file_action);
+
     setAcceptDrops(true);
-    treeView->F_model = model;
-    treeView->proxyModel = proxyModel;
+    treeView->setFileSystemModel(model);
+    treeView->setProxyModel(proxyModel);
     show();
     this->background_color = QColor(255,255,255,50);
     Update_Background();
+
+    setMenu();
+
+    setShortcut();
+
+    carrier_widget->move(10, 10);
+    search_edit->move(0, 5);
+    treeView->move(0, 50);
+
+    deeply_search_button->resize(70, 40);
+
+    flat_search_button->resize(70, 40);
+
+    btnUp->setFixedSize(40, 40);
+    btnBack->setFixedSize(40, 40);
+    btnForward->setFixedSize(40, 40);
+
+    btnTreeView->setFixedSize(40, 40);
+    btnTableView->setFixedSize(40, 40);
+    btnTreeView->setIcon(QIcon(":/base/tree.svg"));
+    btnTableView->setIcon(QIcon(":/base/table.svg"));
+
+    QFont search_font = this->treeView->treeView()->font();
+    search_font.setPixelSize(15);
+
+    btnUp                ->setFont(search_font);
+    btnBack              ->setFont(search_font);
+    btnForward           ->setFont(search_font);
+    search_edit          ->setFont(search_font);
+    deeply_search_button ->setFont(search_font);
+    flat_search_button   ->setFont(search_font);
+    treeView->treeView()->header()->setFont(search_font);
+    treeView->set_statusBar_font(this->treeView->treeView()->font());
+
+    update_stylesheet();
+
+    search_edit->setPlaceholderText(tr("搜索"));
+    search_img_action->setIcon(QIcon(":/base/search.svg"));
+    search_edit->addAction(search_img_action, QLineEdit::LeadingPosition);
+    search_del_action->setIcon(QIcon(":/base/del.svg"));
+    model->setFilter(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden);
+    model->setRootPath(QDir::rootPath());
+    proxyModel->setSourceModel(model);
+    proxyModel->setShowHidden(false);
+    treeView->setModel(proxyModel);
+    treeView->setRootIndex(proxyModel->mapFromSource(model->index(QDir::rootPath())));
+
+    carrier_widget->setMouseTracking(true);
+    search_edit->setMouseTracking(true);
+
+    installEventFilter(treeView);
+    connect(search_del_action, &QAction::triggered, this, [=]
+    {
+        search_edit->removeAction(search_del_action);
+        search_edit->clear();
+    });
+    connect(search_edit, &QLineEdit::textChanged, this, [=]
+    {
+        if (treeView->selectionModel())
+        {
+            treeView->selectionModel()->clear();
+        }
+        if (search_edit->text().isEmpty())
+        {
+            proxyModel->setSearchPattern("", 0);
+            if (treeView->model() != proxyModel)
+            {
+                goToPath(root_path, false, QString());
+            }
+            search_edit->removeAction(search_del_action);
+        }
+        else
+        {
+            search_edit->addAction(search_del_action, QLineEdit::TrailingPosition);
+            if (treeView->model() == proxyModel)
+            {
+                proxyModel->setSearchPattern(search_edit->text());
+            }
+        }
+    });
+    connect(deeply_search_button, &QPushButton::pressed, this, [=]
+    {
+        if (treeView->model() != proxyModel)
+        {
+            treeView->setModel(proxyModel);
+            treeView->setRootIndex(proxyModel->mapFromSource(model->index(root_path)));
+            setupSelectionConnections();
+            model->refreshAll();
+            proxyModel->refreshAll();
+        }
+        if (treeView->selectionModel())
+        {
+            treeView->selectionModel()->clear();
+        }
+        if (search_edit->text().isEmpty())
+        {
+            return;
+        }
+        proxyModel->setSearchPattern(search_edit->text(), true);
+    });
+    connect(flat_search_button, &QPushButton::pressed, this, [=]
+    {
+        if (search_edit->text().isEmpty())
+        {
+            return;
+        }
+        goToPath(root_path, true, search_edit->text());
+    });
+
+    connect(btnUp, &QPushButton::clicked, this, [=]
+    {
+        QDir dir(root_path);
+        if (dir.cdUp())
+        {
+            goToPath(dir.absolutePath(), false, QString());
+        }
+    });
+    connect(btnBack, &QPushButton::clicked, this, &File_Tree::goBack);
+    connect(btnForward, &QPushButton::clicked, this, &File_Tree::goForward);
+    connect(btnTreeView, &QPushButton::clicked, treeView, &View_Wrapper::switchToTree);
+    connect(btnTableView, &QPushButton::clicked, treeView, &View_Wrapper::switchToTable);
+
+    connect(this, &Basic_Widget::size_changed, this, [=](QSize size)
+    {
+        carrier_widget->resize(size - QSize(20, 20));
+        const int top = 5;
+        const int height = 40;
+        const int spacing = 5;
+        int x = 0;
+
+        btnUp->setGeometry(x, top, 40, height);
+        x += 40 + spacing;
+        btnBack->setGeometry(x, top, 40, height);
+        x += 40 + spacing;
+        btnForward->setGeometry(x, top, 40, height);
+        x += 40 + spacing;
+
+        int rightWidth = 70 + spacing + 70 + spacing + 40 + spacing + 40;
+        int rightX = carrier_widget->width() - rightWidth;
+
+        flat_search_button->setGeometry(rightX, top, 70, height);
+        rightX += 70 + spacing;
+        deeply_search_button->setGeometry(rightX, top, 70, height);
+        rightX += 70 + spacing;
+        btnTreeView->setGeometry(rightX, top, 40, height);
+        rightX += 40 + spacing;
+        btnTableView->setGeometry(rightX, top, 40, height);
+
+        int searchLeft = x;
+        int searchRight = flat_search_button->x() - spacing;
+        search_edit->setGeometry(searchLeft, top, searchRight - searchLeft, height);
+
+        treeView->resize(size - QSize(20, 70));
+    });
+
+    connect(this->treeView, &View_Wrapper::clicked, this, [=]
+    {
+        if (single_press_mode_action->isChecked())
+        {
+            Pressed();
+        }
+    });
+    connect(this->treeView, &View_Wrapper::doubleClicked, this, [=]
+    {
+        if (!single_press_mode_action->isChecked())
+        {
+            Pressed(!treeView->isTreeView());
+        }
+    });
+    connect(Trans_Sender::instance(), &Trans_Sender::Trans_sig, this, [=]
+    {
+        search_edit->setPlaceholderText(tr("搜索"));
+        model->refreshAll();
+        proxyModel->refreshAll();
+    });
+
+    connect(treeView, &View_Wrapper::reConnect, this, [=]
+    {
+        setupSelectionConnections(false);
+
+        if (treeView->isTreeView())
+        {
+            treeView->treeView()->header()->setSortIndicator(proxyModel->m_sortColumn, proxyModel->m_sortOrder);
+        }
+        else
+        {
+            proxyModel->sort(proxyModel->m_sortColumn, proxyModel->m_sortOrder);
+        }
+    });
+
+    connect(treeView->treeView()->header(), &QHeaderView::sortIndicatorChanged, this, [this](int column, Qt::SortOrder order)
+    {
+        this->setSort(column, order);
+    });
+
+    if (m_use_TreeView)
+    {
+        treeView->switchToTree();
+    }
+    else
+    {
+        treeView->switchToTable();
+    }
+
+    setupSelectionConnections(true);
+
+    treeView->treeView()->setColumnWidth(0, 230);
+
+    HistoryItem current;
+    current.path = root_path;
+    current.searchPattern = QString();
+    m_history << current;
+    m_historyIndex = 0;
+    updateNavButtons();
+
+    resize(600, 300);
+    show();
+}
+void File_Tree::setupSelectionConnections(bool update_preview)
+{
+    if (m_selectionChangedConn)
+    {
+        disconnect(m_selectionChangedConn);
+        m_selectionChangedConn = QMetaObject::Connection();
+    }
+    if (m_currentChangedConn)
+    {
+        disconnect(m_currentChangedConn);
+        m_currentChangedConn = QMetaObject::Connection();
+    }
+
+    if (!treeView->selectionModel())
+    {
+        return;
+    }
+
+    if (update_preview)
+    {
+        this->treeView->updateStatusBar();
+        preview_file_widget->updatePreview({}, root_path);
+    }
+
+    auto updateFunc = [this]()
+    {
+        this->treeView->updateStatusBar();
+        if (treeView->selectionModel())
+        {
+            QModelIndexList selectedList = treeView->getSelections();
+            QStringList filelist = {};
+            for (int i = 0; i < selectedList.count(); ++i)
+            {
+                QString filePath = model->filePath(proxyModel->mapToSource(selectedList[i]));
+                filelist << filePath;
+                model->refreshFile(filePath);
+                proxyModel->refreshFile(filePath);
+            }
+            if (filelist != last_file_tree)
+            {
+                last_file_tree = filelist;
+                preview_file_widget->updatePreview(filelist, root_path);
+            }
+        }
+    };
+
+    m_selectionChangedConn = connect(treeView->selectionModel(), &QItemSelectionModel::selectionChanged, this, updateFunc);
+    m_currentChangedConn = connect(treeView->selectionModel(), &QItemSelectionModel::currentChanged, this, updateFunc);
+}
+void File_Tree::Pressed(bool from_key)
+{
+    if (treeView->selectionModel() && !(QApplication::keyboardModifiers() & Qt::ControlModifier || QApplication::keyboardModifiers() & Qt::ShiftModifier))
+    {
+        QModelIndexList selectedList = treeView->getSelections();
+        if (!selectedList.isEmpty())
+        {
+            for (int i = 0; i < selectedList.count(); ++i)
+            {
+                if (model->hasChildren(proxyModel->mapToSource(selectedList[i])))
+                {
+                    if (single_press_mode_action->isChecked() || from_key)
+                    {
+                        if (treeView->isTreeView())
+                        {
+                            if (treeView->treeView()->isExpanded(selectedList[i]))
+                            {
+                                treeView->treeView()->setExpanded(selectedList[i], false);
+                            }
+                            else
+                            {
+                                treeView->treeView()->expand(selectedList[i]);
+                            }
+                        }
+                        else
+                        {
+                            goToPath(model->filePath(proxyModel->mapToSource(selectedList[i])), false, QString());
+                        }
+                    }
+                    return;
+                }
+
+                QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
+
+                My_Linux_Libs::make_command(QFileInfo(this_file_path).dir().path(), My_Linux_Libs::get_command_by_file(this_file_path));
+            }
+        }
+    }
+}
+void File_Tree::setSort(int column, Qt::SortOrder order)
+{
+    sort_type_name        ->setChecked(column == 0 && order == Qt::SortOrder::AscendingOrder );
+    sort_type_size        ->setChecked(column == 1 && order == Qt::SortOrder::AscendingOrder );
+    sort_type_file_type   ->setChecked(column == 2 && order == Qt::SortOrder::AscendingOrder );
+    sort_type_date        ->setChecked(column == 3 && order == Qt::SortOrder::AscendingOrder );
+    sort_type_name_Z      ->setChecked(column == 0 && order == Qt::SortOrder::DescendingOrder);
+    sort_type_size_Z      ->setChecked(column == 1 && order == Qt::SortOrder::DescendingOrder);
+    sort_type_file_type_Z ->setChecked(column == 2 && order == Qt::SortOrder::DescendingOrder);
+    sort_type_date_Z      ->setChecked(column == 3 && order == Qt::SortOrder::DescendingOrder);
+    if (treeView->isTreeView())
+    {
+        if (treeView->treeView()->header()->sortIndicatorSection() != column || treeView->treeView()->header()->sortIndicatorOrder() != order)
+        {
+            treeView->treeView()->header()->setSortIndicator(column, order);
+        }
+    }
+    proxyModel->sort(column, order);
+}
+void File_Tree::setMenu()
+{
     menu->addAction(open_it);
     menu->addSeparator();
     menu->addAction(open_way);
@@ -32,6 +410,10 @@ File_Tree::File_Tree(QWidget *parent)
     compress_menu->addAction(compressor_action);
     compress_menu->addAction(save_as_zip_action);
     compress_menu->addAction(save_as_7z_action);
+    compress_menu->addSeparator();
+    compress_menu->addAction(compressor_extract_action);
+    compress_menu->addAction(extract_here_action);
+    compress_menu->addAction(extract_to_specifypath_action);
     menu->addMenu(compress_menu);
     menu->addSeparator();
     create_menu->addAction(create_new_file);
@@ -40,74 +422,106 @@ File_Tree::File_Tree(QWidget *parent)
     control_menu->addAction(set_as_path_way);
     control_menu->addAction(set_parent_as_path_way);
     control_menu->addSeparator();
-    show_hidden_action->setIcon(QIcon(":/base/this.svg"));
-    show_hidden_action->setIconVisibleInMenu(false);
+    control_menu->addAction(go_forward_action);
+    control_menu->addAction(go_back_action);
+    control_menu->addSeparator();
+    show_hidden_action->setCheckable(true);
+    show_hidden_action->setChecked(false);
     control_menu->addAction(show_hidden_action);
-    preview_file_action->setIcon(QIcon(":/base/this.svg"));
-    preview_file_action->setIconVisibleInMenu(false);
+    preview_file_action->setCheckable(true);
+    preview_file_action->setChecked(false);
     control_menu->addAction(preview_file_action);
     control_menu->addSeparator();
     control_menu->addAction(select_all_action);
     control_menu->addAction(clean_selection_action);
+    control_menu->addAction(clean_history_action);
     control_menu->addAction(refresh_action);
     menu->addMenu(control_menu);
-    single_press_mode_action->setIcon(QIcon(":/base/this.svg"));
-    single_press_mode_action->setIconVisibleInMenu(false);
+
+    single_press_mode_action->setCheckable(true);
+    single_press_mode_action->setChecked(false);
     tree_setting->addAction(single_press_mode_action);
     tree_setting->addAction(set_dir_path);
-    set_show_status_bar->setIcon(QIcon(":/base/this.svg"));
-    set_show_status_bar->setIconVisibleInMenu(false);
-    set_style_menu->addAction(set_show_status_bar);
-    set_style_menu->addAction(set_show_status_bar_text_color);
-    set_style_menu->addSeparator();
-    set_style_menu->addAction(set_icon_size_action);
-    set_style_menu->addAction(set_font_action);
-    set_style_menu->addAction(set_select_radius);
-    set_style_menu->addAction(set_hover_color);
-    set_style_menu->addAction(set_select_color);
-    tree_setting->addMenu(set_style_menu);
+    tree_setting->addSeparator();
+    set_show_status_bar->setCheckable(true);
+    set_show_status_bar->setChecked(false);
+    tree_setting->addAction(set_show_status_bar);
+
+    sort_type_name->setCheckable(true);
+    sort_type_size->setCheckable(true);
+    sort_type_file_type->setCheckable(true);
+    sort_type_date->setCheckable(true);
+    sort_type_name->setChecked(true);
+    sort_type_size->setChecked(false);
+    sort_type_file_type->setChecked(false);
+    sort_type_date->setChecked(false);
+    sort_type_menu->addAction(sort_type_name);
+    sort_type_menu->addAction(sort_type_size);
+    sort_type_menu->addAction(sort_type_file_type);
+    sort_type_menu->addAction(sort_type_date);
+    sort_type_name_Z->setCheckable(true);
+    sort_type_size_Z->setCheckable(true);
+    sort_type_file_type_Z->setCheckable(true);
+    sort_type_date_Z->setCheckable(true);
+    sort_type_name_Z->setChecked(false);
+    sort_type_size_Z->setChecked(false);
+    sort_type_file_type_Z->setChecked(false);
+    sort_type_date_Z->setChecked(false);
+    sort_type_menu->addAction(sort_type_name_Z);
+    sort_type_menu->addAction(sort_type_size_Z);
+    sort_type_menu->addAction(sort_type_file_type_Z);
+    sort_type_menu->addAction(sort_type_date_Z);
+    tree_setting->addMenu(sort_type_menu);
+    tree_setting->addSeparator();
+
+    tree_setting->addAction(set_icon_size_action);
+    tree_setting->addAction(set_font_action);
+    tree_setting->addAction(set_style_menu);
+
     menu->addMenu(tree_setting);
     menu->addSeparator();
     menu->addAction(cut_action);
     menu->addAction(copy_action);
     menu->addAction(paste_action);
+    menu->addAction(paste_as_links_action);
     menu->addAction(rename_action);
     menu->addAction(delete_action);
     menu->addSeparator();
     menu->addAction(show_info);
     menu->addSeparator();
     basic_context(menu);
-
-    treeView->m_statusBar->setFixedHeight(24 * 2);
-    treeView->m_statusBar->hide();
-    treeView->updateStatusBar_style();
-    treeView->m_statusBar->setSizeGripEnabled(false);
-    treeView->statusLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    treeView->m_statusBar->addPermanentWidget(treeView->statusLabel, 1);
-    treeView->updateStatusBar();
-
+}
+void File_Tree::setShortcut()
+{
     //shortcut
     shortcut_copy_action->setShortcut(QKeySequence::Copy);
     shortcut_copy_action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcut_copy_action, &QAction::triggered, this, [=]
     {
-        if (treeView->selectionModel() && treeView == My_Tree_View::catch_ptr)
+        if (treeView->selectionModel() && treeView == View_Wrapper::catch_ptr)
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             if (!selectedList.isEmpty())
             {
                 QList<QUrl> urls;
                 QByteArray gnomeData;
+                QString file_text = "";
                 gnomeData.append("copy\n");
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
+                    if (!file_text.isEmpty())
+                    {
+                        file_text.append("\n");
+                    }
+                    file_text.append(this_file_path);
                     urls.append(QUrl::fromLocalFile(this_file_path));
                     gnomeData.append(QUrl::fromLocalFile(this_file_path).toEncoded() + "\n");
                 }
                 QMimeData *mimeData = new QMimeData;
                 mimeData->setUrls(urls);
                 mimeData->setData("x-special/gnome-copied-files", gnomeData);//添加此项用于激活dde-file-manager的"粘贴"
+                mimeData->setText(file_text);
                 QApplication::clipboard()->setMimeData(mimeData, QClipboard::Mode::Clipboard);
             }
         }
@@ -116,30 +530,30 @@ File_Tree::File_Tree(QWidget *parent)
     shortcut_show_info->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcut_show_info, &QAction::triggered, this, [=]
     {
-        if (treeView->selectionModel() && treeView == My_Tree_View::catch_ptr)
+        if (treeView->selectionModel() && treeView == View_Wrapper::catch_ptr)
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             if (!selectedList.isEmpty())
             {
-                QString this_file_path = root_path;
-                QProcess process;
-                process.setProgram("/bin/bash");
-                process.setWorkingDirectory(QDir::homePath());
                 QString m_process_str = "dde-file-manager -p";
                 if (file_open_info_process)
                 {
                     m_process_str = *file_open_info_process;
                 }
-                for (int i = 0; i < selectedList.count(); i += 4)
+                if (!m_process_str.contains("%F"))
                 {
-                    QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
-                    m_process_str += " ";
-                    m_process_str += File_Control::FilenameForBash(this_file_path);
+                    m_process_str += " %F";
                 }
-                process.setArguments(QStringList() << "-c" << m_process_str);
-                process.setStandardOutputFile("/dev/null");
-                process.setStandardErrorFile("/dev/null");
-                process.startDetached();
+                QString files_str = "";
+                for (int i = 0; i < selectedList.count(); ++i)
+                {
+                    files_str += " ";
+                    files_str += File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i])));
+                }
+
+                m_process_str.replace("%F", files_str);
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
             }
         }
     });
@@ -147,7 +561,7 @@ File_Tree::File_Tree(QWidget *parent)
     shortcut_enter->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcut_enter, &QAction::triggered, this, [=]
     {
-        if (treeView->selectionModel() && treeView == My_Tree_View::catch_ptr)
+        if (treeView->selectionModel() && treeView == View_Wrapper::catch_ptr)
         {
             Pressed(true);
         }
@@ -156,23 +570,30 @@ File_Tree::File_Tree(QWidget *parent)
     shortcut_cut_action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcut_cut_action, &QAction::triggered, this, [=]
     {
-        if (treeView->selectionModel() && treeView == My_Tree_View::catch_ptr)
+        if (treeView->selectionModel() && treeView == View_Wrapper::catch_ptr)
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             if (!selectedList.isEmpty())
             {
                 QList<QUrl> urls;
                 QByteArray gnomeData;
+                QString file_text = "";
                 gnomeData.append("cut\n");
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
+                    if (!file_text.isEmpty())
+                    {
+                        file_text.append("\n");
+                    }
+                    file_text.append(this_file_path);
                     urls.append(QUrl::fromLocalFile(this_file_path));
                     gnomeData.append(QUrl::fromLocalFile(this_file_path).toEncoded() + "\n");
                 }
                 QMimeData *mimeData = new QMimeData;
                 mimeData->setUrls(urls);
                 mimeData->setData("x-special/gnome-copied-files", gnomeData);//添加此项用于激活dde-file-manager的"粘贴"
+                mimeData->setText(file_text);
                 QApplication::clipboard()->setMimeData(mimeData, QClipboard::Mode::Clipboard);
             }
         }
@@ -181,7 +602,7 @@ File_Tree::File_Tree(QWidget *parent)
     shortcut_paste_action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcut_paste_action, &QAction::triggered, this, [=]
     {
-        if (treeView->selectionModel() && treeView == My_Tree_View::catch_ptr)
+        if (treeView->selectionModel() && treeView == View_Wrapper::catch_ptr)
         {
             const QMimeData *mimeData = QApplication::clipboard()->mimeData();
             QList<QUrl> urls = mimeData->urls();
@@ -205,11 +626,11 @@ File_Tree::File_Tree(QWidget *parent)
                     }
                 }
             }
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             QFileInfo to_file_info(root_path);
             if (!selectedList.isEmpty())
             {
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     QFileInfo file_info(model->filePath(proxyModel->mapToSource(selectedList[i])));
                     if (file_info.isDir())
@@ -241,13 +662,35 @@ File_Tree::File_Tree(QWidget *parent)
                     }
                 }
             }
+            else
+            {
+                QString targetDir = to_file_info.filePath();
+                for (const QUrl& url : urls)
+                {
+                    QString srcPath = url.toLocalFile();
+                    if (srcPath.isEmpty())
+                    {
+                        continue;
+                    }
+                    QFileInfo srcInfo(srcPath);
+                    QString destPath = targetDir + QDir::separator() + srcInfo.fileName();
+                    int copy_file_asking = -1;
+                    File_Control::Copy_File(srcPath, destPath, is_cut, &copy_file_asking);
+                    QModelIndex idx = proxyModel->mapFromSource(model->index(destPath));
+                    if (idx.isValid())
+                    {
+                        model->data(idx, Qt::DisplayRole);
+                        treeView->update(idx);
+                    }
+                }
+            }
         }
     });
     shortcut_find_action->setShortcut(QKeySequence::Find);
     shortcut_find_action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcut_find_action, &QAction::triggered, this, [=]
     {
-        if (treeView->selectionModel() && treeView == My_Tree_View::catch_ptr)
+        if (treeView->selectionModel() && treeView == View_Wrapper::catch_ptr)
         {
             search_edit->setFocus();
         }
@@ -256,13 +699,13 @@ File_Tree::File_Tree(QWidget *parent)
     shortcut_delete_action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcut_delete_action, &QAction::triggered, this, [=]
     {
-        if (treeView->selectionModel() && treeView == My_Tree_View::catch_ptr)
+        if (treeView->selectionModel() && treeView == View_Wrapper::catch_ptr)
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             if (!selectedList.isEmpty())
             {
                 QList<QUrl> urls;
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
                     urls.append(QUrl::fromLocalFile(this_file_path));
@@ -283,33 +726,58 @@ File_Tree::File_Tree(QWidget *parent)
     shortcut_force_delete_action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcut_force_delete_action, &QAction::triggered, this, [=]
     {
-        if (treeView->selectionModel() && treeView == My_Tree_View::catch_ptr)
+        if (treeView->selectionModel() && treeView == View_Wrapper::catch_ptr)
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             if (!selectedList.isEmpty())
             {
                 QList<QUrl> urls;
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
                     urls.append(QUrl::fromLocalFile(this_file_path));
                 }
-                for (const QUrl& url : urls)
+                QMessageBox::StandardButton name_ans = QMessageBox::question(nullptr, tr("确认删除"), QString(tr("将要强制删除%1个文件或文件夹\n请确认是否执行")).arg(urls.count()));
+                if (name_ans == QMessageBox::Yes)
                 {
-                    QString srcPath = url.toLocalFile();
-                    if (srcPath.isEmpty())
+                    QSet<QString> affectedDirs;
+                    for (const QUrl &url : urls)
                     {
-                        continue;
+                        QString srcPath = url.toLocalFile();
+                        if (srcPath.isEmpty())
+                        {
+                            continue;
+                        }
+                        QFileInfo srcInfo(srcPath);
+                        QString parentDir = srcInfo.absolutePath();
+                        if (!parentDir.isEmpty())
+                        {
+                            affectedDirs.insert(parentDir);
+                        }
+                        if (srcInfo.isDir())
+                        {
+                            QDir(srcPath).removeRecursively();
+                        }
+                        else
+                        {
+                            QFile::remove(srcPath);
+                        }
                     }
-                    QFileInfo srcInfo(srcPath);
-                    if (srcInfo.isDir())
+                    if (treeView->selectionModel())
                     {
-                        QDir(srcPath).removeRecursively();
+                        treeView->selectionModel()->clear();
                     }
-                    else
+                    //QDir::removeRecursively 会在瞬间产生大量 inotify 事件,可能溢出队列
+                    //导致 QFileSystemModel 漏掉部分事件,模型与磁盘不同步(表现为重复/缺失行)
+                    //这里强制让模型丢弃内部状态并重扫一遍,保证一致
+                    if (!affectedDirs.isEmpty())
                     {
-                        QFile::remove(srcPath);
+                        QString savedRoot = model->rootPath();
+                        model->setRootPath(QString());
+                        model->setRootPath(savedRoot);
                     }
+                    model->refreshAll();
+                    proxyModel->refreshAll();
                 }
             }
         }
@@ -318,23 +786,23 @@ File_Tree::File_Tree(QWidget *parent)
     shortcut_show_hidden_action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcut_show_hidden_action, &QAction::triggered, this, [=]
     {
-        if (treeView->selectionModel() && treeView == My_Tree_View::catch_ptr)
+        if (treeView->selectionModel() && treeView == View_Wrapper::catch_ptr)
         {
-            show_hidden_action->setIconVisibleInMenu(!show_hidden_action->isIconVisibleInMenu());
-            proxyModel->setShowHidden(show_hidden_action->isIconVisibleInMenu());
+            show_hidden_action->setChecked(!show_hidden_action->isChecked());
+            proxyModel->setShowHidden(show_hidden_action->isChecked());
         }
     });
     shortcut_rename_action->setShortcut(Qt::Key_F2);
     shortcut_rename_action->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     connect(shortcut_rename_action, &QAction::triggered, this, [=]
     {
-        if (treeView->selectionModel() && treeView == My_Tree_View::catch_ptr)
+        if (treeView->selectionModel() && treeView == View_Wrapper::catch_ptr)
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             if (!selectedList.isEmpty())
             {
                 QString name_list_str = "";
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     if (!name_list_str.isEmpty())
                     {
@@ -342,25 +810,38 @@ File_Tree::File_Tree(QWidget *parent)
                     }
                     name_list_str += model->fileName(proxyModel->mapToSource(selectedList[i]));
                 }
-                if (m_dialog->Setup(tr("重命名"), tr("获取新名称:(请勿添加\\n)"), name_list_str) != QDialog::Accepted)
+
+                m_dialog->Setup({"重命名", "获取新名称:(请勿添加\\n)", staticMetaObject.className()}, {tr("重命名"), tr("获取新名称:(请勿添加\\n)")}, name_list_str,
+                                [this, selectedList]()
                 {
-                    return;
-                }
-                QStringList name_list = m_dialog->getLines();
-                if (name_list.count() != selectedList.count() / 4)
-                {
-                    return;
-                }
-                model->setReadOnly(false);
-                for (int i = 0; i < selectedList.count(); i += 4)
-                {
-                    QModelIndex proxyIndex = selectedList[i];
-                    proxyModel->Rename_File(proxyIndex, name_list[i / 4]);
-                }
-                model->setReadOnly(true);
+                    QStringList name_list = m_dialog->getLines();
+                    if (name_list.count() != selectedList.count())
+                    {
+                        return;
+                    }
+                    model->setReadOnly(false);
+                    for (int i = 0; i < selectedList.count(); ++i)
+                    {
+                        QModelIndex proxyIndex = selectedList[i];
+                        proxyModel->Rename_File(proxyIndex, name_list[i]);
+                    }
+                    model->setReadOnly(true);
+                }, nullptr);
             }
         }
     });
+    shortcut_refresh->setShortcut(Qt::Key_F5);
+    shortcut_refresh->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    connect(shortcut_refresh, &QAction::triggered, this, [=]
+    {
+        if (treeView->selectionModel())
+        {
+            treeView->selectionModel()->clear();
+        }
+        model->refreshAll();
+        proxyModel->refreshAll();
+    });
+
     treeView->addAction(shortcut_copy_action);
     treeView->addAction(shortcut_show_info);
     treeView->addAction(shortcut_enter);
@@ -370,289 +851,116 @@ File_Tree::File_Tree(QWidget *parent)
     treeView->addAction(shortcut_force_delete_action);
     treeView->addAction(shortcut_find_action);
     treeView->addAction(shortcut_show_hidden_action);
+    treeView->addAction(shortcut_refresh);
     //shortcut
-    carrier_widget->move(10, 10);
-    search_edit->move(0, 5);
-    treeView->move(0, 50);
-    carrier_widget->setStyleSheet("QWidget{background:rgba(0,0,0,0);color:rgb(230,230,230)}");
-    search_edit->setStyleSheet("QLineEdit{border: 0px solid rgba(0,170,255,255);border-radius:10px 10px;background:rgba(0,0,0,25);font-size:15px;color:rgb(40,40,40)}"
-                               "QLineEdit:hover{border: 1px solid rgba(0,170,255,255)}");
-    deeply_search_button->resize(70, 40);
-    deeply_search_button->setStyleSheet("QPushButton{border-radius:10px 10px;background:rgba(0,0,0,25);color:rgb(0,0,0)}"
-                                        "QPushButton:hover{border-radius:10px 10px;background:rgba(0,0,0,50)}"
-                                        "QPushButton:pressed{border-radius:10px 10px;background:rgba(0,0,0,25)}");
-    flat_search_button->resize(70, 40);
-    flat_search_button->setStyleSheet("QPushButton{border-radius:10px 10px;background:rgba(0,0,0,25);color:rgb(0,0,0)}"
-                                      "QPushButton:hover{border-radius:10px 10px;background:rgba(0,0,0,50)}"
-                                      "QPushButton:pressed{border-radius:10px 10px;background:rgba(0,0,0,25)}");
-    treeView->setAlternatingRowColors(true);
-    treeView->setLayoutDirection(Qt::LeftToRight);
-    treeView->setSelectionMode(QAbstractItemView::SelectionMode::ExtendedSelection);
-    treeView->setItemDelegate(my_delegate);
+}
+void File_Tree::goToPath(const QString &newPath, bool isFlatSearch, const QString &searchPattern)
+{
+    QString newSearch = isFlatSearch ? searchPattern : QString();
 
-    set_tree_view_style();
-    treeView->verticalScrollBar()->setStyleSheet("QScrollBar:vertical{border:none;background:rgba(0,0,0,0);width:8px;margin:0px0px0px0px;}"
-                                                 "QScrollBar::handle:vertical{background:rgba(0,0,0,75);border-radius:4px;min-height:20px;}"
-                                                 "QScrollBar::handle:vertical:hover{background:rgba(0,0,0,125);}"
-                                                 "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0px;}"
-                                                 "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:none;}");
-    treeView->horizontalScrollBar()->setStyleSheet("QScrollBar:horizontal{border:none;background:rgba(0,0,0,0);height:8px;margin:0px0px0px0px;}"
-                                                   "QScrollBar::handle:horizontal{background:rgba(0,0,0,75);border-radius:4px;min-width:20px;}"
-                                                   "QScrollBar::handle:horizontal:hover{background:rgba(0,0,0,125);}"
-                                                   "QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal{width:0px;}"
-                                                   "QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal{background:none;}");
-    search_edit->setPlaceholderText(tr("搜索"));
-    search_img_action->setIcon(QIcon(":/base/search.svg"));
-    search_edit->addAction(search_img_action, QLineEdit::LeadingPosition);
-    search_del_action->setIcon(QIcon(":/base/del.svg"));
-    model->setFilter(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden);
-    model->setRootPath(QDir::rootPath());
-    proxyModel->setSourceModel(model);
-    proxyModel->setShowHidden(false);
-    treeView->setModel(proxyModel);
-    treeView->setIconSize(QSize(24, 24));
-    treeView->setIndentation(24);
-    treeView->setRootIndex(proxyModel->mapFromSource(model->index(QDir::rootPath())));
-    treeView->setAnimated(true);
-    treeView->setSortingEnabled(true);
-    treeView->header()->setSortIndicator(0, Qt::SortOrder::AscendingOrder);
-    treeView->setColumnWidth(0, 150);
-    carrier_widget->setMouseTracking(true);
-    search_edit->setMouseTracking(true);
-    treeView->setUniformRowHeights(true);
-    installEventFilter(treeView);
-    connect(search_del_action, &QAction::triggered, this, [=]
+    if (!m_history.isEmpty() && m_historyIndex >= 0)
     {
-        search_edit->removeAction(search_del_action);
-        search_edit->clear();
-    });
-    connect(search_edit, &QLineEdit::textChanged, this, [=]
-    {
-        if (treeView->selectionModel())
+        const HistoryItem &current = m_history[m_historyIndex];
+        if (current.path == newPath && current.searchPattern == newSearch)
         {
-            treeView->selectionModel()->clear();
-        }
-        if (search_edit->text().isEmpty())
-        {
-            proxyModel->setSearchPattern("", 0);
-            if (treeView->model() != proxyModel)
-            {
-                treeView->setModel(proxyModel);
-                treeView->setRootIndex(proxyModel->mapFromSource(model->index(root_path)));
-                setupSelectionConnections();
-            }
-            search_edit->removeAction(search_del_action);
-        }
-        else
-        {
-            search_edit->addAction(search_del_action,QLineEdit::TrailingPosition);
-            proxyModel->setSearchPattern(search_edit->text());
-        }
-    });
-    connect(deeply_search_button, &QPushButton::pressed, this, [=]
-    {
-        if (treeView->selectionModel())
-        {
-            treeView->selectionModel()->clear();
-        }
-        if (search_edit->text().isEmpty())
-        {
+            applyHistoryItem(m_history[m_historyIndex]);//刷新用
             return;
         }
-        proxyModel->setSearchPattern(search_edit->text(), true);
-    });
-    connect(flat_search_button, &QPushButton::pressed, this, [=]
+    }
+
+    //检查前一项,若等效,则后退
+    if (m_historyIndex - 1 >= 0 && m_history[m_historyIndex - 1].path == newPath && m_history[m_historyIndex - 1].searchPattern == newSearch)
     {
-        if (search_edit->text().isEmpty())
-        {
-            return;
-        }
-        proxyModel->setSearchPattern(search_edit->text(), 2);
+        --m_historyIndex;
+        applyHistoryItem(m_history[m_historyIndex]);
+        updateNavButtons();
+        return;
+    }
+
+    //检查后一项,若等效,则前进
+    if (m_historyIndex + 1 < m_history.size() && m_history[m_historyIndex + 1].path == newPath && m_history[m_historyIndex + 1].searchPattern == newSearch)
+    {
+        ++m_historyIndex;
+        applyHistoryItem(m_history[m_historyIndex]);
+        updateNavButtons();
+        return;
+    }
+
+    //否则作为新路径追加(截断后续)
+    if (m_historyIndex < m_history.size() - 1)
+    {
+        m_history.erase(m_history.begin() + m_historyIndex + 1, m_history.end());
+    }
+
+    HistoryItem item;
+    item.path = newPath;
+    item.searchPattern = newSearch;
+    m_history << item;
+    m_historyIndex = m_history.size() - 1;
+
+    applyHistoryItem(item);
+    updateNavButtons();
+}
+void File_Tree::applyHistoryItem(const HistoryItem &item)
+{
+    root_path = item.path;
+
+    if (!item.searchPattern.isEmpty())
+    {
+        proxyModel->setSearchPattern(item.searchPattern, 2);
         FlatFileListModel *flat = proxyModel->flatModel();
         if (flat)
         {
             treeView->setModel(flat);
             setupSelectionConnections();
+            search_edit->setText(item.searchPattern);//因为model已经不一样了,lamdba内会忽略的
         }
-    });
-    connect(this, &Basic_Widget::size_changed, this, [=](QSize size)
+    }
+    else
     {
-        carrier_widget->resize(size - QSize(20, 20));
-        search_edit->resize(size.width() - 20 - 160, 40);
-        deeply_search_button->move(size.width() - 95, 5);
-        flat_search_button->move(size.width() - 170, 5);
-        treeView->resize(size - QSize(20, 70));
-    });
-    connect(this->treeView, &QTreeView::clicked, this, [=]
-    {
-        if (single_press_mode_action->isIconVisibleInMenu())
+        if (treeView->model() != proxyModel)
         {
-            Pressed();
+            treeView->setModel(proxyModel);
         }
-    });
-    connect(this->treeView, &QTreeView::doubleClicked, this, [=]
-    {
-        if (!single_press_mode_action->isIconVisibleInMenu())
-        {
-            Pressed();
-        }
-    });
-    setupSelectionConnections();
-    connect(Trans_Sender::instance(), &Trans_Sender::Trans_sig, this, [=]
-    {
-        search_edit->setPlaceholderText(tr("搜索"));
+        treeView->setRootIndex(proxyModel->mapFromSource(model->index(root_path)));
+        proxyModel->setSearchPattern(search_edit->text());
         model->refreshAll();
         proxyModel->refreshAll();
-    });
-    resize(600, 300);
-    show();
+    }
+
+    setupSelectionConnections();
+    if (treeView->selectionModel())
+    {
+        treeView->selectionModel()->clear();
+    }
+    treeView->updateStatusBar();
 }
-void File_Tree::setupSelectionConnections()
+void File_Tree::goBack()
 {
-    if (m_selectionChangedConn)
+    if (m_historyIndex > 0)
     {
-        disconnect(m_selectionChangedConn);
-        m_selectionChangedConn = QMetaObject::Connection();
+        --m_historyIndex;
+        applyHistoryItem(m_history[m_historyIndex]);
+        updateNavButtons();
     }
-    if (m_currentChangedConn)
-    {
-        disconnect(m_currentChangedConn);
-        m_currentChangedConn = QMetaObject::Connection();
-    }
-
-    if (!treeView->selectionModel())
-    {
-        return;
-    }
-
-    this->treeView->updateStatusBar();
-    preview_file_widget->updatePreview({}, root_path);
-
-    auto updateFunc = [this]()
-    {
-        this->treeView->updateStatusBar();
-        if (treeView->selectionModel())
-        {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
-            QStringList filelist = {};
-            for (int i = 0; i < selectedList.count(); i += 4)
-            {
-                QString filePath = model->filePath(proxyModel->mapToSource(selectedList[i]));
-                filelist << filePath;
-                model->refreshFile(filePath);//Table没有refreshFile,因为Table不在乎
-                proxyModel->refreshFile(filePath);
-            }
-            preview_file_widget->updatePreview(filelist, root_path);
-        }
-    };
-
-    m_selectionChangedConn = connect(treeView->selectionModel(), &QItemSelectionModel::selectionChanged, this, updateFunc);
-    m_currentChangedConn = connect(treeView->selectionModel(), &QItemSelectionModel::currentChanged, this, updateFunc);
 }
-void File_Tree::Pressed(bool from_key)
+void File_Tree::goForward()
 {
-    if (treeView->selectionModel() && !(QApplication::keyboardModifiers() & Qt::ControlModifier || QApplication::keyboardModifiers() & Qt::ShiftModifier))
+    if (m_historyIndex < m_history.size() - 1)
     {
-        QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
-        if (!selectedList.isEmpty())
-        {
-            for (int i = 0; i < selectedList.count(); i += 4)
-            {
-                if (model->hasChildren(proxyModel->mapToSource(selectedList[i])))
-                {
-                    if (single_press_mode_action->isIconVisibleInMenu() || from_key)
-                    {
-                        if (treeView->isExpanded(selectedList[i]))
-                        {
-                            treeView->setExpanded(selectedList[i], false);
-                        }
-                        else
-                        {
-                            treeView->expand(selectedList[i]);
-                        }
-                    }
-                    return;
-                }
-                QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
-                QFileInfo fileinfo(this_file_path);
-                QString running_path = fileinfo.dir().path();
-                QProcess process;
-                process.start("xdg-mime", QStringList() << "query" << "filetype" << this_file_path);
-                QString mime_type = "";
-                if (process.waitForFinished(5000) && process.exitCode() == 0)
-                {
-                    mime_type = process.readAllStandardOutput().trimmed();
-                }
-                QString m_running_process = "";
-                if (mime_type == "application/x-desktop")
-                {
-                    QSettings desktopSettings(this_file_path, QSettings::IniFormat);
-                    desktopSettings.setIniCodec("UTF-8");
-                    desktopSettings.beginGroup("Desktop Entry");
-                    QString exec = desktopSettings.value("Exec", "ls").toString();
-                    desktopSettings.endGroup();
-                    exec.replace("%f", "");
-                    exec.replace("%F", "");
-                    exec.replace("%u", "");
-                    exec.replace("%U", "");
-                    QRegularExpression placeholderRegex("%[a-zA-Z]");
-                    exec.replace(placeholderRegex, "");
-                    m_running_process = exec;
-                }
-                else
-                {
-                    QString final_process = "";
-                    process.start("xdg-mime", QStringList() << "query" << "default" << mime_type);
-                    if (process.waitForFinished(5000) && process.exitCode() == 0)
-                    {
-                        final_process = process.readAllStandardOutput().trimmed();
-                    }
-                    if (!final_process.isEmpty())
-                    {
-                        if (!final_process.endsWith(".desktop"))
-                        {
-                            final_process += ".desktop";
-                        }
-                        QStringList searchPaths = {QDir::home().filePath(".local/share/applications"),
-                                                  "/usr/local/share/applications",
-                                                  "/usr/share/applications"};
-                        for (const QString &path : searchPaths)
-                        {
-                            QString m_filepath = QDir(path).filePath(final_process);
-                            if (QFile::exists(m_filepath))
-                            {
-                                QSettings desktopSettings(m_filepath, QSettings::IniFormat);
-                                desktopSettings.beginGroup("Desktop Entry");
-                                QString exec = desktopSettings.value("Exec").toString();
-                                desktopSettings.endGroup();
-                                m_running_process = exec;
-                            }
-                        }
-                    }
-                    if (m_running_process.isEmpty())
-                    {
-                        m_running_process = this_file_path;
-                    }
-                    else
-                    {
-                        m_running_process.replace("%f", QDir::toNativeSeparators(File_Control::FilenameForBash(this_file_path)));
-                        m_running_process.replace("%F", QDir::toNativeSeparators(File_Control::FilenameForBash(this_file_path)));
-                        m_running_process.replace("%u", QDir::toNativeSeparators(File_Control::FilenameForBash(this_file_path)));
-                        m_running_process.replace("%U", QDir::toNativeSeparators(File_Control::FilenameForBash(this_file_path)));
-                        QRegularExpression placeholderRegex("%[a-zA-Z]");
-                        m_running_process.replace(placeholderRegex, "");
-                    }
-                }
-                QProcess process2;
-                process2.setProgram("/bin/bash");
-                process2.setWorkingDirectory(running_path);
-                process2.setArguments(QStringList() << "-c" << m_running_process);
-                process2.setStandardOutputFile("/dev/null");
-                process2.setStandardErrorFile("/dev/null");
-                process2.startDetached();
-            }
-        }
+        ++m_historyIndex;
+        applyHistoryItem(m_history[m_historyIndex]);
+        updateNavButtons();
     }
+}
+void File_Tree::updateNavButtons()
+{
+    bool canBack = m_historyIndex > 0;
+    bool canForward = m_historyIndex < m_history.size() - 1;
+    btnBack->setEnabled(canBack);
+    btnForward->setEnabled(canForward);
+    go_back_action->setEnabled(canBack);
+    go_forward_action->setEnabled(canForward);
 }
 void File_Tree::first_set_preview_pos()
 {
@@ -662,13 +970,77 @@ void File_Tree::first_set_preview_pos()
     preview_file_widget->set_desktop_number(desktop_number);
     preview_file_widget->set_basic_list(basic_list);
 }
+void File_Tree::update_stylesheet()
+{
+    carrier_widget->setStyleSheet(QString("QWidget{background:rgba(0,0,0,0);color:rgba(%1,%2,%3,%4)}")
+                                  .arg(header_color.red()).arg(header_color.green()).arg(header_color.blue()).arg(header_color.alpha())
+                                  );
+
+    search_edit->setStyleSheet(QString("QLineEdit{border: 0px solid rgba(%1,%2,%3,%4);border-radius:%6px %6px;background:rgba(%11,%12,%13,%14);color:rgba(%7,%8,%9,%10)}"
+                                       "QLineEdit:hover{border: %5px solid rgba(%1,%2,%3,%4)}")
+                               .arg(lineEdit_hover_color.red()).arg(lineEdit_hover_color.green()).arg(lineEdit_hover_color.blue()).arg(lineEdit_hover_color.alpha())
+                               .arg(hover_border)
+                               .arg(btn_radius)
+                               .arg(lineEdit_text_color.red()).arg(lineEdit_text_color.green()).arg(lineEdit_text_color.blue()).arg(lineEdit_text_color.alpha())
+                               .arg(btn_color.red()).arg(btn_color.green()).arg(btn_color.blue()).arg(btn_color.alpha())
+                               );
+
+    deeply_search_button->setStyleSheet(QString("QPushButton{border-radius:%1px %1px;background:rgba(%2,%3,%4,%5);color:rgba(%14,%15,%16,%17)}"
+                                                "QPushButton:hover{border-radius:%1px %1px;background:rgba(%6,%7,%8,%9)}"
+                                                "QPushButton:pressed{border-radius:%1px %1px;background:rgba(%10,%11,%12,%13)}")
+                                        .arg(btn_radius)
+                                        .arg(btn_color.red()).arg(btn_color.green()).arg(btn_color.blue()).arg(btn_color.alpha())
+                                        .arg(btn_hover_color.red()).arg(btn_hover_color.green()).arg(btn_hover_color.blue()).arg(btn_hover_color.alpha())
+                                        .arg(btn_pressed_color.red()).arg(btn_pressed_color.green()).arg(btn_pressed_color.blue()).arg(btn_pressed_color.alpha())
+                                        .arg(btn_text_color.red()).arg(btn_text_color.green()).arg(btn_text_color.blue()).arg(btn_text_color.alpha())
+                                        );
+
+
+    flat_search_button->setStyleSheet(deeply_search_button->styleSheet());
+
+
+    btnUp->setStyleSheet(QString("QPushButton{border-radius:%1px %1px;background:rgba(%2,%3,%4,%5);color:rgba(%14,%15,%16,%17)}"
+                                 "QPushButton:hover{border-radius:%1px %1px;background:rgba(%6,%7,%8,%9)}"
+                                 "QPushButton:pressed{border-radius:%1px %1px;background:rgba(%10,%11,%12,%13)}"
+                                 "QPushButton::disabled{border-radius:%1px %1px;background:rgba(%2,%3,%4,%5);color:rgba(%18,%19,%20,%21)}")
+                         .arg(btn_radius)
+                         .arg(btn_color.red()).arg(btn_color.green()).arg(btn_color.blue()).arg(btn_color.alpha())
+                         .arg(btn_hover_color.red()).arg(btn_hover_color.green()).arg(btn_hover_color.blue()).arg(btn_hover_color.alpha())
+                         .arg(btn_pressed_color.red()).arg(btn_pressed_color.green()).arg(btn_pressed_color.blue()).arg(btn_pressed_color.alpha())
+                         .arg(btn_text_color.red()).arg(btn_text_color.green()).arg(btn_text_color.blue()).arg(btn_text_color.alpha())
+                         .arg(btn_disabled_text_color.red()).arg(btn_disabled_text_color.green()).arg(btn_disabled_text_color.blue()).arg(btn_disabled_text_color.alpha())
+                         );
+
+    btnBack->setStyleSheet(btnUp->styleSheet());
+    btnForward->setStyleSheet(btnUp->styleSheet());
+
+
+    btnTreeView->setStyleSheet(deeply_search_button->styleSheet());
+    btnTableView->setStyleSheet(btnTreeView->styleSheet());
+
+    set_tree_view_style();
+    treeView->updateStatusBar_style();
+}
 void File_Tree::set_tree_view_style()
 {
-    treeView->setStyleSheet(QString("QTreeView{background:rgba(255,255,255,0);color:rgb(60,60,60);selection-background-color:rgba(0,0,0,0);}"
-                                    "QTreeView::item:first{color:rgb(0,0,0)}"
-                                    "QTreeView::item:selected{color:rgb(255,255,255);border: 0px solid rgba(255,255,255,0)}"
-                                    "QToolTip { background: rgba(%1,%2,%3,175); }")
-                            .arg(hover_color.red()).arg(hover_color.green()).arg(hover_color.blue()));
+    treeView->treeView()->setStyleSheet(QString("QTreeView{background:rgba(255,255,255,0);color:rgba(%7,%8,%9,%10);selection-background-color:rgba(0,0,0,0);}"
+                                                "QTreeView::item:first{color:rgba(%11,%12,%13,%14)}"
+                                                "QTreeView::item:selected{color:rgba(%15,%16,%17,%18);border: 0px solid rgba(255,255,255,0)}"
+                                                "QToolTip {color: rgba(%7,%8,%9,%10); background: rgba(%1,%2,%3,175);font-family: '%4';font-size: %5pt;font-weight: %6;}")
+                                        .arg(hover_color.red()).arg(hover_color.green()).arg(hover_color.blue())
+                                        .arg(treeView->treeView()->font().family()).arg(treeView->treeView()->font().pointSize()).arg(treeView->treeView()->font().weight())
+                                        .arg(second_color.red()).arg(second_color.green()).arg(second_color.blue()).arg(second_color.alpha())
+                                        .arg(first_color.red()).arg(first_color.green()).arg(first_color.blue()).arg(first_color.alpha())
+                                        .arg(selected_text_color.red()).arg(selected_text_color.green()).arg(selected_text_color.blue()).arg(selected_text_color.alpha())
+                                        );
+    treeView->tableView()->setStyleSheet(QString("QListView{background:rgba(255,255,255,0);color:rgba(%7,%8,%9,%10);selection-background-color:rgba(0,0,0,0);}"
+                                                 "QListView::item:selected{color:rgba(%11,%12,%13,%14);border: 0px solid rgba(255,255,255,0)}"
+                                                 "QToolTip {color: rgba(%7,%8,%9,%10); background: rgba(%1,%2,%3,175);font-family: '%4';font-size: %5pt;font-weight: %6;}")
+                                         .arg(hover_color.red()).arg(hover_color.green()).arg(hover_color.blue())
+                                         .arg(treeView->tableView()->font().family()).arg(treeView->tableView()->font().pointSize()).arg(treeView->tableView()->font().weight())
+                                         .arg(second_color.red()).arg(second_color.green()).arg(second_color.blue()).arg(second_color.alpha())
+                                         .arg(selected_text_color.red()).arg(selected_text_color.green()).arg(selected_text_color.blue()).arg(selected_text_color.alpha())
+                                         );
 }
 File_Tree::~File_Tree()
 {
@@ -677,7 +1049,6 @@ File_Tree::~File_Tree()
         m_dialog->deleteLater();
         m_dialog = nullptr;
     }
-    delete icon_provider;
     if (preview_file_widget)
     {
         preview_file_widget->deleteLater();
@@ -691,27 +1062,48 @@ File_Tree::~File_Tree()
 void File_Tree::contextMenuEvent(QContextMenuEvent *event)
 {
     paste_action->setEnabled(!QApplication::clipboard()->mimeData()->urls().isEmpty());
+    paste_as_links_action->setEnabled(!QApplication::clipboard()->mimeData()->urls().isEmpty());
+    clean_history_action->setEnabled(m_history.count() > 1);
     if (treeView->selectionModel())
     {
-        bool has_selected = treeView->selectionModel()->selectedIndexes().isEmpty();
-        cut_action->setEnabled(!has_selected);
-        clean_selection_action->setEnabled(!has_selected);
-        rename_action->setEnabled(!has_selected);
-        delete_action->setEnabled(!has_selected);
-        set_as_path_way->setEnabled(!has_selected);
-        compress_menu->setEnabled(!has_selected);
+        QModelIndexList selectedList = treeView->getSelections(false);
+        bool has_selected = !selectedList.isEmpty();
+        cut_action->setEnabled(has_selected);
+        clean_selection_action->setEnabled(has_selected);
+        rename_action->setEnabled(has_selected);
+        delete_action->setEnabled(has_selected);
+        set_as_path_way->setEnabled(has_selected);
+        compress_menu->setEnabled(has_selected);
+
+        if (has_selected)
+        {
+            compressor_extract_action->setEnabled(true);
+            extract_here_action->setEnabled(true);
+            extract_to_specifypath_action->setEnabled(true);
+            for (int i = 0; i < selectedList.count(); ++i)
+            {
+                if (Preview_File_Widget::getContentType(model->fileInfo(proxyModel->mapToSource(selectedList[i]))) != Preview_File_Widget::ContentType::TypeTar)
+                {
+                    compressor_extract_action->setEnabled(false);
+                    extract_here_action->setEnabled(false);
+                    extract_to_specifypath_action->setEnabled(false);
+                    break;
+                }
+            }
+        }
     }
     set_parent_as_path_way->setEnabled(!QDir(root_path).isRoot());
+
     QAction *know_what = menu->exec(mapToGlobal(event->pos()));
     if (know_what == open_it)
     {
         if (treeView->selectionModel())
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             QStringList file_list = {};
             if (!selectedList.isEmpty())
             {
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
                     file_list << this_file_path;
@@ -724,65 +1116,8 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
             for (int i = 0; i < file_list.count(); i++)
             {
                 QString this_file_path = file_list[i];
-                QFileInfo fileinfo(this_file_path);
-                QString running_path = fileinfo.dir().path();
-                QProcess process;
-                process.start("xdg-mime", QStringList() << "query" << "filetype" << this_file_path);
-                QString mime_type = "";
-                if (process.waitForFinished(5000) && process.exitCode() == 0)
-                {
-                    mime_type = process.readAllStandardOutput().trimmed();
-                }
-                process.start("xdg-mime", QStringList() << "query" << "default" << mime_type);
-                QString final_process = "";
-                if (process.waitForFinished(5000) && process.exitCode() == 0)
-                {
-                    final_process = process.readAllStandardOutput().trimmed();
-                }
-                QString m_running_process = "";
-                if (!final_process.isEmpty())
-                {
-                    if (!final_process.endsWith(".desktop"))
-                    {
-                        final_process += ".desktop";
-                    }
-                    QStringList searchPaths = {QDir::home().filePath(".local/share/applications"),
-                                              "/usr/local/share/applications",
-                                              "/usr/share/applications"};
-                    for (const QString &path : searchPaths)
-                    {
-                        QString m_filepath = QDir(path).filePath(final_process);
-                        if (QFile::exists(m_filepath))
-                        {
-                            QSettings desktopSettings(m_filepath, QSettings::IniFormat);
-                            desktopSettings.beginGroup("Desktop Entry");
-                            QString exec = desktopSettings.value("Exec").toString();
-                            desktopSettings.endGroup();
-                            m_running_process = exec;
-                        }
-                    }
-                }
-                if (m_running_process.isEmpty())
-                {
-                    m_running_process = this_file_path;
-                }
-                else
-                {
-                    m_running_process.replace("%f", QDir::toNativeSeparators(File_Control::FilenameForBash(this_file_path)));
-                    m_running_process.replace("%F", QDir::toNativeSeparators(File_Control::FilenameForBash(this_file_path)));
-                    m_running_process.replace("%u", QDir::toNativeSeparators(File_Control::FilenameForBash(this_file_path)));
-                    m_running_process.replace("%U", QDir::toNativeSeparators(File_Control::FilenameForBash(this_file_path)));
-                    QRegularExpression placeholderRegex("%[a-zA-Z]");
-                    m_running_process.replace(placeholderRegex, "");
-                }
-                ;
-                QProcess process2;
-                process2.setProgram("/bin/bash");
-                process2.setWorkingDirectory(running_path);
-                process2.setArguments(QStringList() << "-c" << m_running_process);
-                process2.setStandardOutputFile("/dev/null");
-                process2.setStandardErrorFile("/dev/null");
-                process2.startDetached();
+
+                My_Linux_Libs::make_command(QFileInfo(this_file_path).dir().path(), My_Linux_Libs::get_command_by_file(this_file_path));
             }
         }
     }
@@ -790,45 +1125,41 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
     {
         if (treeView->selectionModel())
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             if (!selectedList.isEmpty())
             {
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
-                    QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
-                    QProcess process;
-                    process.setProgram("/bin/bash");
-                    process.setWorkingDirectory(this_file_path);
                     QString m_process_str = "dde-file-manager -d -o";
                     if (file_open_way_process)
                     {
                         m_process_str = *file_open_way_process;
                     }
-                    m_process_str += " ";
-                    m_process_str += File_Control::FilenameForBash(this_file_path);
-                    process.setArguments(QStringList() << "-c" << m_process_str);
-                    process.setStandardOutputFile("/dev/null");
-                    process.setStandardErrorFile("/dev/null");
-                    process.startDetached();
+                    if (!m_process_str.contains("%F"))
+                    {
+                        m_process_str += " %F";
+                    }
+
+                    m_process_str.replace("%F", File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i]))));
+
+                    My_Linux_Libs::make_command(root_path, m_process_str);
                 }
             }
             else
             {
-                QString this_file_path = root_path;
-                QProcess process;
-                process.setProgram("/bin/bash");
-                process.setWorkingDirectory(this_file_path);
                 QString m_process_str = "dde-file-manager -d -o";
                 if (file_open_way_process)
                 {
                     m_process_str = *file_open_way_process;
                 }
-                m_process_str += " ";
-                m_process_str += File_Control::FilenameForBash(this_file_path);
-                process.setArguments(QStringList() << "-c" << m_process_str);
-                process.setStandardOutputFile("/dev/null");
-                process.setStandardErrorFile("/dev/null");
-                process.startDetached();
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                m_process_str.replace("%F", File_Control::FilenameForBash(root_path));
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
             }
         }
     }
@@ -836,45 +1167,308 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
     {
         if (treeView->selectionModel())
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             if (!selectedList.isEmpty())
             {
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
-                    QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
-                    QProcess process;
-                    process.setProgram("/bin/bash");
-                    process.setWorkingDirectory(this_file_path);
                     QString m_process_str = "dde-file-manager --show-item";
                     if (file_open_path_process)
                     {
                         m_process_str = *file_open_path_process;
                     }
-                    m_process_str += " ";
-                    m_process_str += File_Control::FilenameForBash(this_file_path);
-                    process.setArguments(QStringList() << "-c" << m_process_str);
-                    process.setStandardOutputFile("/dev/null");
-                    process.setStandardErrorFile("/dev/null");
-                    process.startDetached();
+                    if (!m_process_str.contains("%F"))
+                    {
+                        m_process_str += " %F";
+                    }
+
+                    m_process_str.replace("%F", File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i]))));
+
+                    My_Linux_Libs::make_command(root_path, m_process_str);
                 }
             }
             else
             {
-                QString this_file_path = root_path;
-                QProcess process;
-                process.setProgram("/bin/bash");
-                process.setWorkingDirectory(this_file_path);
                 QString m_process_str = "dde-file-manager --show-item";
                 if (file_open_path_process)
                 {
                     m_process_str = *file_open_path_process;
                 }
-                m_process_str += " ";
-                m_process_str += File_Control::FilenameForBash(this_file_path);
-                process.setArguments(QStringList() << "-c" << m_process_str);
-                process.setStandardOutputFile("/dev/null");
-                process.setStandardErrorFile("/dev/null");
-                process.startDetached();
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                m_process_str.replace("%F", File_Control::FilenameForBash(root_path));
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
+            }
+        }
+    }
+    else if (know_what == open_in_Terminal_action)
+    {
+        if (treeView->selectionModel())
+        {
+            QModelIndexList selectedList = treeView->getSelections();
+            if (!selectedList.isEmpty())
+            {
+                QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList.first()));
+                QFileInfo file_path_info(this_file_path);
+                if (file_path_info.isFile())
+                {
+                    this_file_path = file_path_info.dir().path();
+                }
+                QString m_process_str = "deepin-terminal -w";
+                if (terminal_process)
+                {
+                    m_process_str = *terminal_process;
+                }
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                m_process_str.replace("%F", File_Control::FilenameForBash(this_file_path));
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
+            }
+            else
+            {
+                QString m_process_str = "deepin-terminal -w";
+                if (terminal_process)
+                {
+                    m_process_str = *terminal_process;
+                }
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                m_process_str.replace("%F", File_Control::FilenameForBash(root_path));
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
+            }
+        }
+    }
+    else if (know_what == compressor_action)
+    {
+        if (treeView->selectionModel())
+        {
+            QModelIndexList selectedList = treeView->getSelections();
+            if (!selectedList.isEmpty())
+            {
+                QString m_process_str = "deepin-compressor %F compress";
+                if (compressor_process)
+                {
+                    m_process_str = *compressor_process;
+                }
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                QString files_str = "";
+                for (int i = 0; i < selectedList.count(); ++i)
+                {
+                    files_str += " ";
+                    files_str += File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i])));
+                }
+
+                m_process_str.replace("%F", files_str);
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
+            }
+            else
+            {
+                QString m_process_str = "deepin-compressor %F compress";
+                if (compressor_process)
+                {
+                    m_process_str = *compressor_process;
+                }
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                m_process_str.replace("%F", File_Control::FilenameForBash(root_path));
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
+            }
+        }
+    }
+    else if (know_what == save_as_zip_action)
+    {
+        if (treeView->selectionModel())
+        {
+            QModelIndexList selectedList = treeView->getSelections();
+            if (!selectedList.isEmpty())
+            {
+                QString m_process_str = "deepin-compressor %F compress_to_zip";
+                if (compressor_zip_process)
+                {
+                    m_process_str = *compressor_zip_process;
+                }
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                QString files_str = "";
+                for (int i = 0; i < selectedList.count(); ++i)
+                {
+                    files_str += " ";
+                    files_str += File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i])));
+                }
+                m_process_str.replace("%F", files_str);
+                My_Linux_Libs::make_command(root_path, m_process_str);
+            }
+            else
+            {
+                QString m_process_str = "deepin-compressor %F compress_to_zip";
+                if (compressor_zip_process)
+                {
+                    m_process_str = *compressor_zip_process;
+                }
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                m_process_str.replace("%F", File_Control::FilenameForBash(root_path));
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
+            }
+        }
+    }
+    else if (know_what == save_as_7z_action)
+    {
+        if (treeView->selectionModel())
+        {
+            QModelIndexList selectedList = treeView->getSelections();
+            if (!selectedList.isEmpty())
+            {
+                QString m_process_str = "deepin-compressor %F compress_to_7z";
+                if (compressor_7z_process)
+                {
+                    m_process_str = *compressor_7z_process;
+                }
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                QString files_str = "";
+                for (int i = 0; i < selectedList.count(); ++i)
+                {
+                    files_str += " ";
+                    files_str += File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i])));
+                }
+                m_process_str.replace("%F", files_str);
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
+            }
+            else
+            {
+                QString m_process_str = "deepin-compressor %F compress_to_7z";
+                if (compressor_7z_process)
+                {
+                    m_process_str = *compressor_7z_process;
+                }
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                m_process_str.replace("%F", File_Control::FilenameForBash(root_path));
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
+            }
+        }
+    }
+    else if (know_what == compressor_extract_action)
+    {
+        if (treeView->selectionModel())
+        {
+            QModelIndexList selectedList = treeView->getSelections();
+            if (!selectedList.isEmpty())
+            {
+                QString m_process_str = "deepin-compressor %F extract";
+                if (compressor_extract_process)
+                {
+                    m_process_str = *compressor_extract_process;
+                }
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                QString files_str = "";
+                for (int i = 0; i < selectedList.count(); ++i)
+                {
+                    files_str += " ";
+                    files_str += File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i])));
+                }
+                m_process_str.replace("%F", files_str);
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
+            }
+        }
+    }
+    else if (know_what == extract_here_action)
+    {
+        if (treeView->selectionModel())
+        {
+            QModelIndexList selectedList = treeView->getSelections();
+            if (!selectedList.isEmpty())
+            {
+                QString m_process_str = "deepin-compressor %F extract_here";
+                if (compressor_extract_here_process)
+                {
+                    m_process_str = *compressor_extract_here_process;
+                }
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                QString files_str = "";
+                for (int i = 0; i < selectedList.count(); ++i)
+                {
+                    files_str += " ";
+                    files_str += File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i])));
+                }
+                m_process_str.replace("%F", files_str);
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
+            }
+        }
+    }
+    else if (know_what == extract_to_specifypath_action)
+    {
+        if (treeView->selectionModel())
+        {
+            QModelIndexList selectedList = treeView->getSelections();
+            if (!selectedList.isEmpty())
+            {
+                QString m_process_str = "deepin-compressor %F extract_to_specifypath";
+                if (compressor_extract_to_specifypath_process)
+                {
+                    m_process_str = *compressor_extract_to_specifypath_process;
+                }
+                if (!m_process_str.contains("%F"))
+                {
+                    m_process_str += " %F";
+                }
+
+                QString files_str = "";
+                for (int i = 0; i < selectedList.count(); ++i)
+                {
+                    files_str += " ";
+                    files_str += File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i])));
+                }
+                m_process_str.replace("%F", files_str);
+
+                My_Linux_Libs::make_command(root_path, m_process_str);
             }
         }
     }
@@ -882,115 +1476,115 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
     {
         if (treeView->selectionModel())
         {
-            if (m_dialog->Setup(tr("新建文件"), tr("获取文件名:(一行一文件)"), "new_file") != QDialog::Accepted)
+            m_dialog->Setup({"新建文件", "获取文件名:(一行一文件)", staticMetaObject.className()}, {tr("新建文件"), tr("获取文件名:(一行一文件)")}, "new_file",
+                            [this]()
             {
-                return;
-            }
-            QStringList name_list = m_dialog->getLines();
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
-            QString tmp_file_top_path = "";
-            if (!selectedList.isEmpty())
-            {
-                for (int i = 0; i < selectedList.count(); i += 4)
+                QStringList name_list = m_dialog->getLines();
+                QModelIndexList selectedList = treeView->getSelections();
+                QString tmp_file_top_path = "";
+                if (!selectedList.isEmpty())
                 {
-                    QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
-                    if (QFileInfo(this_file_path).isDir())
+                    for (int i = 0; i < selectedList.count(); ++i)
                     {
-                        tmp_file_top_path = this_file_path;
-                        break;
+                        QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
+                        if (QFileInfo(this_file_path).isDir())
+                        {
+                            tmp_file_top_path = this_file_path;
+                            break;
+                        }
                     }
                 }
-            }
-            else
-            {
-                tmp_file_top_path = root_path;
-            }
-            QString file_top_path = QFileInfo(tmp_file_top_path).filePath();
-            for (int i = 0; i < name_list.count(); i++)
-            {
-                QString full_path = file_top_path + QDir::separator() + name_list[i];
-                QFile file(full_path);
-                if (file.exists())
+                else
                 {
-                    full_path += ".copy";
-                    file.setFileName(full_path);
+                    tmp_file_top_path = root_path;
                 }
-                unsigned int copy_add_num = 0;
-                QString sec_dst_path = full_path;
-                while (file.exists())
+                QString file_top_path = QFileInfo(tmp_file_top_path).filePath();
+                for (int i = 0; i < name_list.count(); i++)
                 {
-                    copy_add_num++;
-                    full_path = sec_dst_path + QString::number(copy_add_num);
-                    file.setFileName(full_path);
-                    if (copy_add_num == 0)
+                    QString full_path = file_top_path + QDir::separator() + name_list[i];
+                    QFile file(full_path);
+                    if (file.exists())
                     {
-                        return;
+                        full_path += ".copy";
+                        file.setFileName(full_path);
                     }
+                    unsigned int copy_add_num = 0;
+                    QString sec_dst_path = full_path;
+                    while (file.exists())
+                    {
+                        copy_add_num++;
+                        full_path = sec_dst_path + QString::number(copy_add_num);
+                        file.setFileName(full_path);
+                        if (copy_add_num == 0)
+                        {
+                            return;
+                        }
+                    }
+                    file.open(QIODevice::WriteOnly);
+                    file.close();
                 }
-                file.open(QIODevice::WriteOnly);
-                file.close();
-            }
+            }, nullptr);
         }
     }
     else if (know_what == create_new_folder)
     {
         if (treeView->selectionModel())
         {
-            if (m_dialog->Setup(tr("新建文件夹"), tr("获取文件夹名:(一行一文件夹)"), "new_folder") != QDialog::Accepted)
+            m_dialog->Setup({"新建文件夹", "获取文件夹名:(一行一文件夹)", staticMetaObject.className()}, {tr("新建文件夹"), tr("获取文件夹名:(一行一文件夹)")}, "new_folder",
+                            [this]()
             {
-                return;
-            }
-            QStringList name_list = m_dialog->getLines();
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
-            QString tmp_file_top_path = "";
-            if (!selectedList.isEmpty())
-            {
-                for (int i = 0; i < selectedList.count(); i += 4)
+                QStringList name_list = m_dialog->getLines();
+                QModelIndexList selectedList = treeView->getSelections();
+                QString tmp_file_top_path = "";
+                if (!selectedList.isEmpty())
                 {
-                    QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
-                    if (QFileInfo(this_file_path).isDir())
+                    for (int i = 0; i < selectedList.count(); ++i)
                     {
-                        tmp_file_top_path = this_file_path;
-                        break;
+                        QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
+                        if (QFileInfo(this_file_path).isDir())
+                        {
+                            tmp_file_top_path = this_file_path;
+                            break;
+                        }
                     }
                 }
-            }
-            else
-            {
-                tmp_file_top_path = root_path;
-            }
-            QString file_top_path = QFileInfo(tmp_file_top_path).filePath();
-            for (int i = 0; i < name_list.count(); i++)
-            {
-                QString full_path = file_top_path + QDir::separator() + name_list[i];
-                QFileInfo file(full_path);
-                if (file.exists())
+                else
                 {
-                    full_path += ".copy";
-                    file.setFile(full_path);
+                    tmp_file_top_path = root_path;
                 }
-                unsigned int copy_add_num = 0;
-                QString sec_dst_path = full_path;
-                while (file.exists())
+                QString file_top_path = QFileInfo(tmp_file_top_path).filePath();
+                for (int i = 0; i < name_list.count(); i++)
                 {
-                    copy_add_num++;
-                    full_path = sec_dst_path + QString::number(copy_add_num);
-                    file.setFile(full_path);
-                    if (copy_add_num == 0)
+                    QString full_path = file_top_path + QDir::separator() + name_list[i];
+                    QFileInfo file(full_path);
+                    if (file.exists())
                     {
-                        return;
+                        full_path += ".copy";
+                        file.setFile(full_path);
                     }
+                    unsigned int copy_add_num = 0;
+                    QString sec_dst_path = full_path;
+                    while (file.exists())
+                    {
+                        copy_add_num++;
+                        full_path = sec_dst_path + QString::number(copy_add_num);
+                        file.setFile(full_path);
+                        if (copy_add_num == 0)
+                        {
+                            return;
+                        }
+                    }
+                    QDir dir;
+                    dir.mkdir(full_path);
                 }
-                QDir dir;
-                dir.mkdir(full_path);
-            }
+            }, nullptr);
         }
     }
     else if (know_what == set_as_path_way)
     {
         if (treeView->selectionModel())
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             if (!selectedList.isEmpty())
             {
                 QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList.first()));
@@ -999,19 +1593,7 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
                 {
                     fileinfo = QFileInfo(fileinfo.dir().path());
                 }
-                root_path = fileinfo.filePath();
-                proxyModel->setSearchPattern(search_edit->text());
-                if (treeView->model() != proxyModel)
-                {
-                    treeView->setModel(proxyModel);
-                }
-                treeView->setRootIndex(proxyModel->mapFromSource(model->index(root_path)));
-                setupSelectionConnections();
-                if (treeView->selectionModel())
-                {
-                    treeView->selectionModel()->clear();
-                }
-                treeView->updateStatusBar();
+                goToPath(fileinfo.filePath(), false, QString());
             }
         }
     }
@@ -1022,247 +1604,42 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
             QDir m_dir(root_path);
             if (m_dir.cdUp())
             {
-                root_path = m_dir.absolutePath();
-                proxyModel->setSearchPattern(search_edit->text());
-                if (treeView->model() != proxyModel)
-                {
-                    treeView->setModel(proxyModel);
-                }
-                treeView->setRootIndex(proxyModel->mapFromSource(model->index(root_path)));
-                setupSelectionConnections();
-                if (treeView->selectionModel())
-                {
-                    treeView->selectionModel()->clear();
-                }
-                treeView->updateStatusBar();
+                goToPath(m_dir.absolutePath(), false, QString());
             }
         }
     }
-    else if (know_what == open_in_Terminal_action)
+    else if (know_what == go_forward_action)
     {
-        if (treeView->selectionModel())
-        {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
-            if (!selectedList.isEmpty())
-            {
-                QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList.first()));
-                QFileInfo file_path_info(this_file_path);
-                if (file_path_info.isFile())
-                {
-                    this_file_path = file_path_info.dir().path();
-                }
-                QProcess process;
-                process.setProgram("/bin/bash");
-                process.setWorkingDirectory(this_file_path);
-                QString m_process_str = "deepin-terminal -w";
-                if (terminal_process)
-                {
-                    m_process_str = *terminal_process;
-                }
-                m_process_str += " ";
-                m_process_str += File_Control::FilenameForBash(this_file_path);
-                process.setArguments(QStringList() << "-c" << m_process_str);
-                process.setStandardOutputFile("/dev/null");
-                process.setStandardErrorFile("/dev/null");
-                process.startDetached();
-            }
-            else
-            {
-                QString this_file_path = root_path;
-                QProcess process;
-                process.setProgram("/bin/bash");
-                process.setWorkingDirectory(this_file_path);
-                QString m_process_str = "deepin-terminal -w";
-                if (terminal_process)
-                {
-                    m_process_str = *terminal_process;
-                }
-                m_process_str += " ";
-                m_process_str += File_Control::FilenameForBash(this_file_path);
-                process.setArguments(QStringList() << "-c" << m_process_str);
-                process.setStandardOutputFile("/dev/null");
-                process.setStandardErrorFile("/dev/null");
-                process.startDetached();
-            }
-        }
+        goForward();
     }
-    else if (know_what == compressor_action)
+    else if (know_what == go_back_action)
     {
-        if (treeView->selectionModel())
-        {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
-            if (!selectedList.isEmpty())
-            {
-                QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList.first()));
-                QFileInfo file_path_info(this_file_path);
-                if (file_path_info.isFile())
-                {
-                    this_file_path = file_path_info.dir().path();
-                }
-                QProcess process;
-                process.setProgram("/bin/bash");
-                process.setWorkingDirectory(this_file_path);
-                QString m_process_str = "deepin-compressor %F compress";
-                if (compressor_process)
-                {
-                    m_process_str = *compressor_process;
-                }
-                QString files_str = "";
-                for (int i = 0; i < selectedList.count(); i += 4)
-                {
-                    files_str += " ";
-                    files_str += File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i])));
-                }
-                m_process_str.replace("%F", files_str);
-                process.setArguments(QStringList() << "-c" << m_process_str);
-                process.setStandardOutputFile("/dev/null");
-                process.setStandardErrorFile("/dev/null");
-                process.startDetached();
-            }
-            else
-            {
-                QString this_file_path = root_path;
-                QProcess process;
-                process.setProgram("/bin/bash");
-                process.setWorkingDirectory(this_file_path);
-                QString m_process_str = "deepin-compressor %F compress";
-                if (compressor_process)
-                {
-                    m_process_str = *compressor_process;
-                }
-                m_process_str.replace("%F", File_Control::FilenameForBash(this_file_path));
-                process.setArguments(QStringList() << "-c" << m_process_str);
-                process.setStandardOutputFile("/dev/null");
-                process.setStandardErrorFile("/dev/null");
-                process.startDetached();
-            }
-        }
-    }
-    else if (know_what == save_as_zip_action)
-    {
-        if (treeView->selectionModel())
-        {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
-            if (!selectedList.isEmpty())
-            {
-                QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList.first()));
-                QFileInfo file_path_info(this_file_path);
-                if (file_path_info.isFile())
-                {
-                    this_file_path = file_path_info.dir().path();
-                }
-                QProcess process;
-                process.setProgram("/bin/bash");
-                process.setWorkingDirectory(this_file_path);
-                QString m_process_str = "deepin-compressor %F compress_to_zip";
-                if (compressor_zip_process)
-                {
-                    m_process_str = *compressor_zip_process;
-                }
-                QString files_str = "";
-                for (int i = 0; i < selectedList.count(); i += 4)
-                {
-                    files_str += " ";
-                    files_str += File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i])));
-                }
-                m_process_str.replace("%F", files_str);
-                process.setArguments(QStringList() << "-c" << m_process_str);
-                process.setStandardOutputFile("/dev/null");
-                process.setStandardErrorFile("/dev/null");
-                process.startDetached();
-            }
-            else
-            {
-                QString this_file_path = root_path;
-                QProcess process;
-                process.setProgram("/bin/bash");
-                process.setWorkingDirectory(this_file_path);
-                QString m_process_str = "deepin-compressor %F compress_to_zip";
-                if (compressor_zip_process)
-                {
-                    m_process_str = *compressor_zip_process;
-                }
-                m_process_str.replace("%F", File_Control::FilenameForBash(this_file_path));
-                process.setArguments(QStringList() << "-c" << m_process_str);
-                process.setStandardOutputFile("/dev/null");
-                process.setStandardErrorFile("/dev/null");
-                process.startDetached();
-            }
-        }
-    }
-    else if (know_what == save_as_7z_action)
-    {
-        if (treeView->selectionModel())
-        {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
-            if (!selectedList.isEmpty())
-            {
-                QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList.first()));
-                QFileInfo file_path_info(this_file_path);
-                if (file_path_info.isFile())
-                {
-                    this_file_path = file_path_info.dir().path();
-                }
-                QProcess process;
-                process.setProgram("/bin/bash");
-                process.setWorkingDirectory(this_file_path);
-                QString m_process_str = "deepin-compressor %F compress_to_7z";
-                if (compressor_7z_process)
-                {
-                    m_process_str = *compressor_7z_process;
-                }
-                QString files_str = "";
-                for (int i = 0; i < selectedList.count(); i += 4)
-                {
-                    files_str += " ";
-                    files_str += File_Control::FilenameForBash(model->filePath(proxyModel->mapToSource(selectedList[i])));
-                }
-                m_process_str.replace("%F", files_str);
-                process.setArguments(QStringList() << "-c" << m_process_str);
-                process.setStandardOutputFile("/dev/null");
-                process.setStandardErrorFile("/dev/null");
-                process.startDetached();
-            }
-            else
-            {
-                QString this_file_path = root_path;
-                QProcess process;
-                process.setProgram("/bin/bash");
-                process.setWorkingDirectory(this_file_path);
-                QString m_process_str = "deepin-compressor %F compress_to_7z";
-                if (compressor_7z_process)
-                {
-                    m_process_str = *compressor_7z_process;
-                }
-                m_process_str.replace("%F", File_Control::FilenameForBash(this_file_path));
-                process.setArguments(QStringList() << "-c" << m_process_str);
-                process.setStandardOutputFile("/dev/null");
-                process.setStandardErrorFile("/dev/null");
-                process.startDetached();
-            }
-        }
+        goBack();
     }
     else if (know_what == show_hidden_action)
     {
         if (treeView->selectionModel())
         {
-            show_hidden_action->setIconVisibleInMenu(!show_hidden_action->isIconVisibleInMenu());
-            proxyModel->setShowHidden(show_hidden_action->isIconVisibleInMenu());
+            proxyModel->setShowHidden(show_hidden_action->isChecked());
         }
     }
     else if (know_what == preview_file_action)
     {
-        if (preview_file_widget && !preview_file_action->isIconVisibleInMenu())
+        if (!preview_file_widget)
+        {
+            return;
+        }
+        if (preview_file_action->isChecked())
         {
             preview_file_widget->show();
             preview_file_widget->raise();
             if (treeView->selectionModel())
             {
-                QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+                QModelIndexList selectedList = treeView->getSelections();
                 if (!selectedList.isEmpty())
                 {
                     QStringList filelist = {};
-                    for (int i = 0; i < selectedList.count(); i += 4)
+                    for (int i = 0; i < selectedList.count(); ++i)
                     {
                         filelist << model->filePath(proxyModel->mapToSource(selectedList[i]));
                     }
@@ -1273,12 +1650,10 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
                     preview_file_widget->updatePreview({}, root_path);
                 }
             }
-            preview_file_action->setIconVisibleInMenu(true);
         }
         else
         {
             preview_file_widget->hide();
-            preview_file_action->setIconVisibleInMenu(false);
         }
     }
     else if (know_what == select_all_action)
@@ -1295,41 +1670,61 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
             treeView->selectionModel()->clear();
         }
     }
-    else if (know_what == refresh_action)
+    else if (know_what == clean_history_action)
     {
-        proxyModel->setSearchPattern(search_edit->text());
+        m_history.clear();
+        m_historyIndex = -1;
+
+        HistoryItem current;
+        current.path = root_path;
+
         if (treeView->model() != proxyModel)
         {
-            treeView->setModel(proxyModel);
+            current.searchPattern = proxyModel->searchPattern();
         }
-        treeView->setRootIndex(proxyModel->mapFromSource(model->index(root_path)));
-        setupSelectionConnections();
+        else
+        {
+            current.searchPattern = QString();
+        }
+        m_history << current;
+        m_historyIndex = 0;
+        updateNavButtons();
+    }
+    else if (know_what == refresh_action)
+    {
         if (treeView->selectionModel())
         {
             treeView->selectionModel()->clear();
         }
-        model->refreshAll();//Table不在乎
+        model->refreshAll();
         proxyModel->refreshAll();
     }
     else if (know_what == cut_action)
     {
         if (treeView->selectionModel())
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             QList<QUrl> urls;
             QByteArray gnomeData;
+            QString file_text = "";
             gnomeData.append("cut\n");
             if (!selectedList.isEmpty())
             {
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
+                    if (!file_text.isEmpty())
+                    {
+                        file_text.append("\n");
+                    }
+                    file_text.append(this_file_path);
                     urls.append(QUrl::fromLocalFile(this_file_path));
                     gnomeData.append(QUrl::fromLocalFile(this_file_path).toEncoded() + "\n");
                 }
                 QMimeData *mimeData = new QMimeData;
                 mimeData->setUrls(urls);
                 mimeData->setData("x-special/gnome-copied-files", gnomeData);//添加此项用于激活dde-file-manager的"粘贴"
+                mimeData->setText(file_text);
                 QApplication::clipboard()->setMimeData(mimeData, QClipboard::Mode::Clipboard);
             }
         }
@@ -1338,27 +1733,35 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
     {
         if (treeView->selectionModel())
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             QList<QUrl> urls;
             QByteArray gnomeData;
+            QString file_text = "";
             gnomeData.append("copy\n");
             if (!selectedList.isEmpty())
             {
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
+                    if (!file_text.isEmpty())
+                    {
+                        file_text.append("\n");
+                    }
+                    file_text.append(this_file_path);
                     urls.append(QUrl::fromLocalFile(this_file_path));
                     gnomeData.append(QUrl::fromLocalFile(this_file_path).toEncoded() + "\n");
                 }
             }
             else
             {
+                file_text.append(root_path);
                 urls.append(QUrl::fromLocalFile(root_path));
                 gnomeData.append(urls.first().toEncoded() + "\n");
             }
             QMimeData *mimeData = new QMimeData;
             mimeData->setUrls(urls);
             mimeData->setData("x-special/gnome-copied-files", gnomeData);//添加此项用于激活dde-file-manager的"粘贴"
+            mimeData->setText(file_text);
             QApplication::clipboard()->setMimeData(mimeData, QClipboard::Mode::Clipboard);
         }
     }
@@ -1386,11 +1789,11 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
                 }
             }
         }
-        QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+        QModelIndexList selectedList = treeView->getSelections();
         QFileInfo to_file_info(root_path);
         if (!selectedList.isEmpty())
         {
-            for (int i = 0; i < selectedList.count(); i += 4)
+            for (int i = 0; i < selectedList.count(); ++i)
             {
                 QFileInfo file_info(model->filePath(proxyModel->mapToSource(selectedList[i])));
                 if (file_info.isDir())
@@ -1422,16 +1825,105 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
                 }
             }
         }
+        else
+        {
+            QString targetDir = to_file_info.filePath();
+            for (const QUrl& url : urls)
+            {
+                QString srcPath = url.toLocalFile();
+                if (srcPath.isEmpty())
+                {
+                    continue;
+                }
+                QFileInfo srcInfo(srcPath);
+                QString destPath = targetDir + QDir::separator() + srcInfo.fileName();
+                int copy_file_asking = -1;
+                File_Control::Copy_File(srcPath, destPath, is_cut, &copy_file_asking);
+                QModelIndex idx = proxyModel->mapFromSource(model->index(destPath));
+                if (idx.isValid())
+                {
+                    model->data(idx, Qt::DisplayRole);
+                    treeView->update(idx);
+                }
+            }
+        }
+    }
+    else if (know_what == paste_as_links_action)
+    {
+        const QMimeData *mimeData = QApplication::clipboard()->mimeData();
+        QList<QUrl> urls = mimeData->urls();
+        if (urls.isEmpty())
+        {
+            return;
+        }
+        QModelIndexList selectedList = treeView->getSelections();
+        QFileInfo to_file_info(root_path);
+        if (!selectedList.isEmpty())
+        {
+            for (int i = 0; i < selectedList.count(); ++i)
+            {
+                QFileInfo file_info(model->filePath(proxyModel->mapToSource(selectedList[i])));
+                if (file_info.isDir())
+                {
+                    to_file_info = file_info;
+                }
+                else
+                {
+                    to_file_info = QFileInfo(file_info.dir().path());
+                }
+                QString targetDir = to_file_info.filePath();
+                for (const QUrl& url : urls)
+                {
+                    QString srcPath = url.toLocalFile();
+                    if (srcPath.isEmpty())
+                    {
+                        continue;
+                    }
+                    QFileInfo srcInfo(srcPath);
+                    QString destPath = targetDir + QDir::separator() + srcInfo.fileName();
+                    int copy_file_asking = -1;
+                    File_Control::CreateSymbolicLink(srcPath, destPath, &copy_file_asking);
+                    QModelIndex idx = proxyModel->mapFromSource(model->index(destPath));
+                    if (idx.isValid())
+                    {
+                        model->data(idx, Qt::DisplayRole);
+                        treeView->update(idx);
+                    }
+                }
+            }
+        }
+        else
+        {
+            QString targetDir = to_file_info.filePath();
+            for (const QUrl& url : urls)
+            {
+                QString srcPath = url.toLocalFile();
+                if (srcPath.isEmpty())
+                {
+                    continue;
+                }
+                QFileInfo srcInfo(srcPath);
+                QString destPath = targetDir + QDir::separator() + srcInfo.fileName();
+                int copy_file_asking = -1;
+                File_Control::CreateSymbolicLink(srcPath, destPath, &copy_file_asking);
+                QModelIndex idx = proxyModel->mapFromSource(model->index(destPath));
+                if (idx.isValid())
+                {
+                    model->data(idx, Qt::DisplayRole);
+                    treeView->update(idx);
+                }
+            }
+        }
     }
     else if (know_what == rename_action)
     {
         if (treeView->selectionModel())
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             if (!selectedList.isEmpty())
             {
                 QString name_list_str = "";
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     if (!name_list_str.isEmpty())
                     {
@@ -1439,22 +1931,22 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
                     }
                     name_list_str += model->fileName(proxyModel->mapToSource(selectedList[i]));
                 }
-                if (m_dialog->Setup(tr("重命名"), tr("获取新名称:(请勿添加\\n)"), name_list_str) != QDialog::Accepted)
+                m_dialog->Setup({"重命名", "获取新名称:(请勿添加\\n)", staticMetaObject.className()}, {tr("重命名"), tr("获取新名称:(请勿添加\\n)")}, name_list_str,
+                                [=]()
                 {
-                    return;
-                }
-                QStringList name_list = m_dialog->getLines();
-                if (name_list.count() != selectedList.count() / 4)
-                {
-                    return;
-                }
-                model->setReadOnly(false);
-                for (int i = 0; i < selectedList.count(); i += 4)
-                {
-                    QModelIndex proxyIndex = selectedList[i];
-                    proxyModel->Rename_File(proxyIndex, name_list[i / 4]);
-                }
-                model->setReadOnly(true);
+                    QStringList name_list = m_dialog->getLines();
+                    if (name_list.count() != selectedList.count())
+                    {
+                        return;
+                    }
+                    model->setReadOnly(false);
+                    for (int i = 0; i < selectedList.count(); ++i)
+                    {
+                        QModelIndex proxyIndex = selectedList[i];
+                        proxyModel->Rename_File(proxyIndex, name_list[i]);
+                    }
+                    model->setReadOnly(true);
+                }, nullptr);
             }
         }
     }
@@ -1462,11 +1954,11 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
     {
         if (treeView->selectionModel())
         {
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            QModelIndexList selectedList = treeView->getSelections();
             if (!selectedList.isEmpty())
             {
                 QList<QUrl> urls;
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
                     urls.append(QUrl::fromLocalFile(this_file_path));
@@ -1488,38 +1980,37 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
         if (treeView->selectionModel())
         {
             QString this_file_path = root_path;
-            QProcess process;
-            process.setProgram("/bin/bash");
-            process.setWorkingDirectory(QDir::homePath());
             QString m_process_str = "dde-file-manager -p";
             if (file_open_info_process)
             {
                 m_process_str = *file_open_info_process;
             }
-            QModelIndexList selectedList = treeView->selectionModel()->selectedIndexes();
+            if (!m_process_str.contains("%F"))
+            {
+                m_process_str += " %F";
+            }
+
+            QModelIndexList selectedList = treeView->getSelections();
+            QString files_str = "";
             if (!selectedList.isEmpty())
             {
-                for (int i = 0; i < selectedList.count(); i += 4)
+                for (int i = 0; i < selectedList.count(); ++i)
                 {
                     QString this_file_path = model->filePath(proxyModel->mapToSource(selectedList[i]));
-                    m_process_str += " ";
-                    m_process_str += File_Control::FilenameForBash(this_file_path);
+                    files_str += " ";
+                    files_str += File_Control::FilenameForBash(this_file_path);
                 }
             }
             else
             {
-                m_process_str += " ";
-                m_process_str += File_Control::FilenameForBash(this_file_path);
+                files_str += " ";
+                files_str += File_Control::FilenameForBash(this_file_path);
             }
-            process.setArguments(QStringList() << "-c" << m_process_str);
-            process.setStandardOutputFile("/dev/null");
-            process.setStandardErrorFile("/dev/null");
-            process.startDetached();
+
+            m_process_str.replace("%F", files_str);
+
+            My_Linux_Libs::make_command(root_path, m_process_str);
         }
-    }
-    else if (know_what == single_press_mode_action)
-    {
-        single_press_mode_action->setIconVisibleInMenu(!single_press_mode_action->isIconVisibleInMenu());
     }
     else if (know_what == set_dir_path)
     {
@@ -1529,97 +2020,156 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
         {
             return;
         }
-        root_path = filename;
-        proxyModel->setSearchPattern(search_edit->text());
-        if (treeView->model() != proxyModel)
-        {
-            treeView->setModel(proxyModel);
-        }
-        treeView->setRootIndex(proxyModel->mapFromSource(model->index(root_path)));
-        setupSelectionConnections();
-        if (treeView->selectionModel())
-        {
-            treeView->selectionModel()->clear();
-        }
-        treeView->updateStatusBar();
+        goToPath(filename, false, QString());
     }
     else if (know_what == set_icon_size_action)
     {
-        bool ok = false;
-        int num = QInputDialog::getInt(nullptr, tr("获取数值"), tr("大小:"), treeView->indentation(), 10, 2147483647, 1, &ok);
-        if (ok)
+        if (treeView->isTreeView())
         {
-            treeView->setIconSize(QSize(num, num));
-            treeView->setIndentation(num);
+            Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取大小", "图标大小:", staticMetaObject.className()}, {tr("获取数值"), tr("获取大小"), tr("图标大小:")}, {10, treeView->treeView()->indentation(), 1, 2147483647},
+                                          [this](int num)
+            {
+                treeView->treeView()->setIconSize(QSize(num, num));
+                treeView->treeView()->setIndentation(num);
+            }, nullptr);
+        }
+        else
+        {
+            Two_Int_Dialog::showDialog(nullptr, {"获取数值", "获取大小\n注:网格大小必须大于图标大小", "图标大小:", "网格大小:", staticMetaObject.className()}, {tr("获取数值"), tr("获取大小\n注:网格大小必须大于图标大小"), tr("图标大小:"), tr("网格大小:")}, {4, treeView->tableView()->iconSize().width(), 1, 2147483647}, {4, treeView->tableView()->gridSize().width(), 1, 2147483647},
+                                       [this](int num1, int num2)
+            {
+                treeView->tableView()->setIconSize(QSize(num1, num1));
+                treeView->tableView()->setGridSize(QSize(num2, num2));
+            }, nullptr);
         }
     }
     else if (know_what == set_font_action)
     {
-        bool ok = false;
-        QFont font = QFontDialog::getFont(&ok, treeView->font(), nullptr);
-        if (!ok)
+        QFont m_font = treeView->treeView()->font();
+        Double_Font_Dialog::showDialog(this, m_font, [this](QFont font)
         {
-            return;
-        }
-        treeView->setFont(font);
-    }
-    else if (know_what == set_hover_color)
-    {
-        QColorDialog colorDialog;
-        colorDialog.setOption(QColorDialog::ShowAlphaChannel);
-        colorDialog.setCurrentColor(hover_color);
-        colorDialog.setParent(nullptr);
-        colorDialog.setWindowTitle(tr("获取颜色"));
-        if (colorDialog.exec() != QDialog::Accepted)
-        {
-            return;
-        }
-        hover_color = colorDialog.currentColor();
-        set_tree_view_style();
-    }
-    else if (know_what == set_select_color)
-    {
-        QColorDialog colorDialog;
-        colorDialog.setOption(QColorDialog::ShowAlphaChannel);
-        colorDialog.setCurrentColor(select_color);
-        colorDialog.setParent(nullptr);
-        colorDialog.setWindowTitle(tr("获取颜色"));
-        if (colorDialog.exec() != QDialog::Accepted)
-        {
-            return;
-        }
-        select_color = colorDialog.currentColor();
-        set_tree_view_style();
-    }
-    else if (know_what == set_select_radius)
-    {
-        bool ok = false;
-        int num = QInputDialog::getInt(nullptr, tr("获取数值"), tr("大小:"), radius, 0, 2147483647, 1, &ok);
-        if (ok)
-        {
-            radius = num;
+            treeView->treeView()->setFont(font);
+            treeView->tableView()->setFont(font);
+
+            font.setPixelSize(15);
+
+            btnUp                ->setFont(font);
+            btnBack              ->setFont(font);
+            btnForward           ->setFont(font);
+            search_edit          ->setFont(font);
+            deeply_search_button ->setFont(font);
+            flat_search_button   ->setFont(font);
+            treeView->treeView()->header()->setFont(font);
+            treeView->set_statusBar_font(font);
+
             set_tree_view_style();
-        }
+        }, nullptr);
+    }
+    else if (know_what == set_style_menu)
+    {
+        File_Tree_Style_Dialog::showDialog(nullptr
+                                           , hover_color
+                                           , select_color
+                                           , radius
+                                           , first_color
+                                           , second_color
+                                           , selected_text_color
+                                           , header_color
+                                           , btn_radius
+                                           , btn_text_color
+                                           , btn_disabled_text_color
+                                           , btn_color
+                                           , btn_hover_color
+                                           , btn_pressed_color
+                                           , lineEdit_hover_color
+                                           , hover_border
+                                           , lineEdit_text_color
+                                           , treeView->statusBar_text_color
+                                           , treeView->statusBar_radius
+                                           , treeView->statusBar_bg_color
+                                           , alternate_background_color
+                                           , [this](
+                                            QColor m_hover_color
+                                           ,QColor m_select_color
+                                           ,int    m_radius
+                                           ,QColor m_first_color
+                                           ,QColor m_second_color
+                                           ,QColor m_selected_text_color
+                                           ,QColor m_header_color
+                                           ,int    m_btn_radius
+                                           ,QColor m_btn_text_color
+                                           ,QColor m_btn_disabled_text_color
+                                           ,QColor m_btn_color
+                                           ,QColor m_btn_hover_color
+                                           ,QColor m_btn_pressed_color
+                                           ,QColor m_lineEdit_hover_color
+                                           ,int    m_hover_border
+                                           ,QColor m_lineEdit_text_color
+                                           ,QColor m_statusBar_text_color
+                                           ,int    m_statusBar_radius
+                                           ,QColor m_statusBar_bg_color
+                                           ,QColor m_alternate_background_color
+                                           )
+        {
+            hover_color                    = m_hover_color              ;
+            select_color                   = m_select_color             ;
+            radius                         = m_radius                   ;
+            first_color                    = m_first_color              ;
+            second_color                   = m_second_color             ;
+            selected_text_color            = m_selected_text_color      ;
+            header_color                   = m_header_color             ;
+            btn_radius                     = m_btn_radius               ;
+            btn_text_color                 = m_btn_text_color           ;
+            btn_disabled_text_color        = m_btn_disabled_text_color  ;
+            btn_color                      = m_btn_color                ;
+            btn_hover_color                = m_btn_hover_color          ;
+            btn_pressed_color              = m_btn_pressed_color        ;
+            lineEdit_hover_color           = m_lineEdit_hover_color     ;
+            hover_border                   = m_hover_border             ;
+            lineEdit_text_color            = m_lineEdit_text_color      ;
+            treeView->statusBar_text_color = m_statusBar_text_color     ;
+            treeView->statusBar_radius     = m_statusBar_radius         ;
+            treeView->statusBar_bg_color   = m_statusBar_bg_color       ;
+            alternate_background_color = m_alternate_background_color;
+            update_stylesheet();
+        }, nullptr);
     }
     else if (know_what == set_show_status_bar)
     {
-        set_show_status_bar->setIconVisibleInMenu(!set_show_status_bar->isIconVisibleInMenu());
-        treeView->m_statusBar->setVisible(set_show_status_bar->isIconVisibleInMenu());
+        treeView->setStatusBarVisible(set_show_status_bar->isChecked());
         treeView->updateStatusBar();
     }
-    else if (know_what == set_show_status_bar_text_color)
+    else if (know_what == sort_type_name)
     {
-        QColorDialog colorDialog;
-        colorDialog.setOption(QColorDialog::ShowAlphaChannel);
-        colorDialog.setCurrentColor(treeView->statusBar_text_color);
-        colorDialog.setParent(nullptr);
-        colorDialog.setWindowTitle(tr("获取颜色"));
-        if (colorDialog.exec() != QDialog::Accepted)
-        {
-            return;
-        }
-        treeView->statusBar_text_color = colorDialog.currentColor();
-        treeView->updateStatusBar_style();
+        setSort(0, Qt::SortOrder::AscendingOrder);
+    }
+    else if (know_what == sort_type_size)
+    {
+        setSort(1, Qt::SortOrder::AscendingOrder);
+    }
+    else if (know_what == sort_type_file_type)
+    {
+        setSort(2, Qt::SortOrder::AscendingOrder);
+    }
+    else if (know_what == sort_type_date)
+    {
+        setSort(3, Qt::SortOrder::AscendingOrder);
+    }
+    else if (know_what == sort_type_name_Z)
+    {
+        setSort(0, Qt::SortOrder::DescendingOrder);
+    }
+    else if (know_what == sort_type_size_Z)
+    {
+        setSort(1, Qt::SortOrder::DescendingOrder);
+    }
+    else if (know_what == sort_type_file_type_Z)
+    {
+        setSort(2, Qt::SortOrder::DescendingOrder);
+    }
+    else if (know_what == sort_type_date_Z)
+    {
+        setSort(3, Qt::SortOrder::DescendingOrder);
     }
     else
     {
@@ -1651,22 +2201,32 @@ void File_Tree::dropEvent(QDropEvent *event)
             {
                 return;
             }
-            root_path = filename;
-            proxyModel->setSearchPattern(search_edit->text());
-            if (treeView->model() != proxyModel)
-            {
-                treeView->setModel(proxyModel);
-            }
-            treeView->setRootIndex(proxyModel->mapFromSource(model->index(root_path)));
-            setupSelectionConnections();
-            if (treeView->selectionModel())
-            {
-                treeView->selectionModel()->clear();
-            }
-            treeView->updateStatusBar();
+            goToPath(filename, false, QString());
         }
         else
         {
+            Qt::KeyboardModifiers modifiers = event->keyboardModifiers();
+            bool ctrl_pressed = (modifiers & Qt::ControlModifier) != 0;
+            bool shift_pressed = (modifiers & Qt::ShiftModifier) != 0;
+            bool alt_pressed = (modifiers & Qt::AltModifier) != 0;
+            bool is_cut = false;
+            bool is_link = false;
+            if (!ctrl_pressed && !shift_pressed && !alt_pressed)
+            {
+                is_cut = (event->source() == this->treeView);
+            }
+            else if (alt_pressed)
+            {
+                is_link = true;
+            }
+            else if (shift_pressed)
+            {
+                is_cut = true;
+            }
+            else if (ctrl_pressed)
+            {
+                is_cut = false;
+            }
             QFileInfo to_file_info(root_path);
             QModelIndex proxyIndex = treeView->indexAt(pos);
             if (proxyIndex.isValid())
@@ -1682,7 +2242,7 @@ void File_Tree::dropEvent(QDropEvent *event)
                 }
             }
             QString targetDir = to_file_info.filePath();
-            for (const QUrl& url : event->mimeData()->urls())
+            for (const QUrl &url : event->mimeData()->urls())
             {
                 QString srcPath = url.toLocalFile();
                 if (srcPath.isEmpty())
@@ -1696,7 +2256,14 @@ void File_Tree::dropEvent(QDropEvent *event)
                     continue;
                 }
                 int copy_file_asking = -1;
-                File_Control::Copy_File(srcPath, destPath, event->source() == this->treeView, &copy_file_asking);
+                if (is_link)
+                {
+                    File_Control::CreateSymbolicLink(srcPath, destPath, &copy_file_asking);
+                }
+                else
+                {
+                    File_Control::Copy_File(srcPath, destPath, is_cut, &copy_file_asking);
+                }
                 QModelIndex idx = proxyModel->mapFromSource(model->index(destPath));
                 if (idx.isValid())
                 {
@@ -1704,6 +2271,7 @@ void File_Tree::dropEvent(QDropEvent *event)
                     treeView->update(idx);
                 }
             }
+            event->accept();
         }
     }
 }
@@ -1712,6 +2280,9 @@ void File_Tree::dragMoveEvent(QDragMoveEvent *event)
     proposed_action_index = QModelIndex();
     if (*m_allow_drop && event->mimeData()->hasUrls())
     {
+        Qt::DropAction wanted = file_tree_wanted_action(event, event->source() == this->treeView);
+        Qt::DropAction action = file_tree_possible_action(event, wanted);
+        event->setDropAction(action);
         QPoint pos = event->pos() - treeView->pos() - carrier_widget->pos() - this->get_self()->pos() - QPoint(0, 25);
         proposed_action_index = treeView->indexAt(pos);
         event->accept();
@@ -1719,17 +2290,12 @@ void File_Tree::dragMoveEvent(QDragMoveEvent *event)
 }
 void File_Tree::dragEnterEvent(QDragEnterEvent *event)
 {
-    if (event->source() == this->treeView)
-    {
-        event->setDropAction(Qt::MoveAction);
-    }
-    else
-    {
-        event->setDropAction(Qt::CopyAction);
-    }
     proposed_action_index = QModelIndex();
     if (*m_allow_drop && event->mimeData()->hasUrls())
     {
+        Qt::DropAction wanted = file_tree_wanted_action(event, event->source() == this->treeView);
+        Qt::DropAction action = file_tree_possible_action(event, wanted);
+        event->setDropAction(action);
         QPoint pos = event->pos() - treeView->pos() - carrier_widget->pos() - this->get_self()->pos() - QPoint(0, 25);
         proposed_action_index = treeView->indexAt(pos);
         event->accept();
@@ -1742,7 +2308,7 @@ void File_Tree::dragLeaveEvent(QDragLeaveEvent *event)
 }
 void File_Tree::wheelEvent(QWheelEvent *event)
 {
-    if (treeView == My_Tree_View::catch_ptr)
+    if (treeView == View_Wrapper::catch_ptr)
     {
         event->accept();
     }
@@ -1754,24 +2320,72 @@ void File_Tree::save(QSettings *settings)
 
     for (int i = 0; i < 4; ++i)
     {
-        settings->setValue("column_width" + QString::number(i), treeView->columnWidth(i));
-        settings->setValue("header_visual_index" + QString::number(i), treeView->header()->logicalIndex(i));
+        if (treeView->treeView()->columnWidth(i) != 150) settings->setValue("column_width" + QString::number(i), treeView->treeView()->columnWidth(i));
+        settings->setValue("header_visual_index" + QString::number(i), treeView->treeView()->header()->logicalIndex(i));
     }
 
-    settings->setValue("sort_section", treeView->header()->sortIndicatorSection());
-    settings->setValue("sort_order", treeView->header()->sortIndicatorOrder() == Qt::SortOrder::AscendingOrder);
-    settings->setValue("indentation", treeView->indentation());
-    settings->setValue("text_font", treeView->font());
-    settings->setValue("hover_color", hover_color.rgba());
-    settings->setValue("select_color", select_color.rgba());
-    settings->setValue("single_press_mode", single_press_mode_action->isIconVisibleInMenu());
-    settings->setValue("show_hidden_action", show_hidden_action->isIconVisibleInMenu());
-    settings->setValue("treeview_radius", radius);
-    settings->setValue("set_show_status_bar", set_show_status_bar->isIconVisibleInMenu());
-    settings->setValue("preview_file_action", preview_file_action->isIconVisibleInMenu());
+    if (proxyModel->m_sortColumn != 0) settings->setValue("sort_section", proxyModel->m_sortColumn);//logical
+    if (proxyModel->m_sortOrder != Qt::SortOrder::AscendingOrder) settings->setValue("sort_order", proxyModel->m_sortOrder == Qt::SortOrder::AscendingOrder);//兼容双逻辑,tree,table同时储存
+
+    int sort_type = -1;
+    if (proxyModel->m_sortColumn < 2)
+    {
+        sort_type = 3 * (proxyModel->m_sortOrder != Qt::SortOrder::AscendingOrder) + proxyModel->m_sortColumn;
+    }
+    else if (proxyModel->m_sortColumn == 3)
+    {
+        sort_type = 3 * (proxyModel->m_sortOrder != Qt::SortOrder::AscendingOrder) + 2;
+    }
+    else
+    {
+        sort_type = proxyModel->m_sortOrder == Qt::SortOrder::AscendingOrder ? 5 : 6;
+    }
+
+    if (sort_type != -1) settings->setValue("sort_type", sort_type);
+
+    if (treeView->treeView()->indentation() != 24) settings->setValue("indentation", treeView->treeView()->indentation());
+
+    if (treeView->tableView()->iconSize().width() != 64) settings->setValue("icon_size", treeView->tableView()->iconSize().width());
+    settings->setValue("grid_width", treeView->tableView()->gridSize().width());
+    settings->setValue("grid_height", treeView->tableView()->gridSize().height());
+
+    settings->setValue("text_font", treeView->treeView()->font());
+
+    if (single_press_mode_action->isChecked() != false) settings->setValue("single_press_mode", single_press_mode_action->isChecked());
+    if (show_hidden_action->isChecked() != false) settings->setValue("show_hidden_action", show_hidden_action->isChecked());
+    if (set_show_status_bar->isChecked() != false) settings->setValue("set_show_status_bar", set_show_status_bar->isChecked());
+    if (preview_file_action->isChecked() != false) settings->setValue("preview_file_action", preview_file_action->isChecked());
+
+
+
+    if (hover_color.rgba() != QColor(227, 242, 253, 255).rgba()) settings->setValue("hover_color", hover_color.rgba());
+    if (select_color.rgba() != QColor(0, 170, 255, 255).rgba()) settings->setValue("select_color", select_color.rgba());
+    if (alternate_background_color.rgba() != QColor(0, 0, 0, 15).rgba()) settings->setValue("alternate_background_color", alternate_background_color.rgba());
+    if (radius != 10) settings->setValue("treeview_radius", radius);
+
+    if (first_color             .rgba() != QColor(0, 0, 0)         .rgba()) settings->setValue("tree_view_STY_first_color", first_color             .rgba());
+    if (second_color            .rgba() != QColor(60, 60, 60)      .rgba()) settings->setValue("tree_view_STY_second_color", second_color            .rgba());
+    if (selected_text_color     .rgba() != QColor(255, 255, 255)   .rgba()) settings->setValue("tree_view_STY_selected_text_color", selected_text_color     .rgba());
+    if (header_color            .rgba() != QColor(230, 230, 230)   .rgba()) settings->setValue("tree_view_STY_header_color", header_color            .rgba());
+    if (btn_radius != 10) settings->setValue("tree_view_STY_btn_radius", btn_radius);
+    if (btn_text_color          .rgba() != QColor(0, 0, 0)         .rgba()) settings->setValue("tree_view_STY_btn_text_color", btn_text_color          .rgba());
+    if (btn_disabled_text_color .rgba() != QColor(120, 120, 120)   .rgba()) settings->setValue("tree_view_STY_btn_disabled_text_color", btn_disabled_text_color .rgba());
+    if (btn_color               .rgba() != QColor(0, 0, 0, 25)     .rgba()) settings->setValue("tree_view_STY_btn_color", btn_color               .rgba());
+    if (btn_hover_color         .rgba() != QColor(0, 0, 0, 50)     .rgba()) settings->setValue("tree_view_STY_btn_hover_color", btn_hover_color         .rgba());
+    if (btn_pressed_color       .rgba() != QColor(0, 0, 0, 25)     .rgba()) settings->setValue("tree_view_STY_btn_pressed_color", btn_pressed_color       .rgba());
+    if (lineEdit_hover_color    .rgba() != QColor(0, 170, 255, 255).rgba()) settings->setValue("tree_view_STY_lineEdit_hover_color", lineEdit_hover_color    .rgba());
+    if (hover_border != 1) settings->setValue("tree_view_STY_hover_border", hover_border);
+    if (lineEdit_text_color     .rgba() != QColor(40, 40, 40)      .rgba()) settings->setValue("tree_view_STY_lineEdit_text_color", lineEdit_text_color     .rgba());
+
+    if (treeView->statusBar_text_color .rgba() != QColor(50, 50, 50, 255).rgba()) settings->setValue("statusBar_text_color", treeView->statusBar_text_color .rgba());
+    if (treeView->statusBar_radius != 7) settings->setValue("statusBar_radius", treeView->statusBar_radius);
+    if (treeView->statusBar_bg_color   .rgba() != QColor(240,240,240,150).rgba()) settings->setValue("statusBar_bg_color", treeView->statusBar_bg_color   .rgba());
+
+
+
     treeView->p_save(settings);
-    m_dialog->p_save(settings, "file_tree_dialog_");
-    preview_file_widget->save(settings, "file_tree_preview_");
+    m_dialog->p_save_no_text(settings, treeView->isTreeView() ? "file_tree_dialog_" : "file_table_dialog_");
+    preview_file_widget->save(settings, treeView->isTreeView() ? "file_tree_preview_" : "file_table_preview_");
 }
 void File_Tree::load(QSettings *settings)
 {
@@ -1784,472 +2398,205 @@ void File_Tree::load(QSettings *settings)
     {
         savedOrder << settings->value("header_visual_index" + QString::number(i), i).toInt();
     }
-    if (savedOrder.size() != treeView->header()->count())
+    if (savedOrder.size() != treeView->treeView()->header()->count())
     {
         return;
     }
-    bool oldBlock = treeView->header()->blockSignals(true);
+    bool oldBlock = treeView->treeView()->header()->blockSignals(true);
     for (int targetVisual = 0; targetVisual < savedOrder.size(); ++targetVisual)
     {
         int expectedLogical = savedOrder[targetVisual];
-        int currentVisual = treeView->header()->visualIndex(expectedLogical);
+        int currentVisual = treeView->treeView()->header()->visualIndex(expectedLogical);
         if (currentVisual != targetVisual)
         {
-            treeView->header()->moveSection(currentVisual, targetVisual);
+            treeView->treeView()->header()->moveSection(currentVisual, targetVisual);
         }
     }
-    treeView->header()->blockSignals(oldBlock);
+    treeView->treeView()->header()->blockSignals(oldBlock);
 
     for (int i = 0; i < 4; ++i)
     {
-        treeView->setColumnWidth(i, settings->value("column_width" + QString::number(i), 150).toInt());
+        treeView->treeView()->setColumnWidth(i, settings->value("column_width" + QString::number(i), 150).toInt());
     }
 
-    treeView->header()->setSortIndicator(settings->value("sort_section", 0).toInt(), settings->value("sort_order", true).toBool() ? Qt::SortOrder::AscendingOrder : Qt::SortOrder::DescendingOrder);
     int indentation_num = settings->value("indentation", 24).toInt();
-    treeView->setIconSize(QSize(indentation_num, indentation_num));
-    treeView->setIndentation(indentation_num);
-    treeView->setFont(settings->value("text_font", QFontDatabase::systemFont(QFontDatabase::FixedFont)).value<QFont>());
-    hover_color = QColor::fromRgba(settings->value("hover_color", QColor(227, 242, 253, 255).rgb()).toUInt());
-    select_color = QColor::fromRgba(settings->value("select_color", QColor(0, 170, 255, 255).rgb()).toUInt());
+    treeView->treeView()->setIconSize(QSize(indentation_num, indentation_num));
+    treeView->treeView()->setIndentation(indentation_num);
+
+    int iconSize = settings->value("icon_size", 64).toInt();
+    int gw = settings->value("grid_width", iconSize + 32).toInt();
+    int gh = settings->value("grid_height", iconSize + 32).toInt();
+    treeView->tableView()->setIconSize(QSize(iconSize, iconSize));
+    treeView->tableView()->setGridSize(QSize(gw, gh));
+
+    QFont s_font = settings->value("text_font", QFontDatabase::systemFont(QFontDatabase::FixedFont)).value<QFont>();
+    treeView->treeView()->setFont(s_font);
+    treeView->tableView()->setFont(s_font);
+
+    s_font.setPixelSize(15);
+
+    btnUp                ->setFont(s_font);
+    btnBack              ->setFont(s_font);
+    btnForward           ->setFont(s_font);
+    search_edit          ->setFont(s_font);
+    deeply_search_button ->setFont(s_font);
+    flat_search_button   ->setFont(s_font);
+    treeView->treeView()->header()->setFont(s_font);
+    treeView->set_statusBar_font(s_font);
+
+
     bool single_press_mode = settings->value("single_press_mode", false).toBool();
-    single_press_mode_action->setIconVisibleInMenu(single_press_mode);
-    show_hidden_action->setIconVisibleInMenu(settings->value("show_hidden_action", false).toBool());
-    proxyModel->setShowHidden(show_hidden_action->isIconVisibleInMenu());
-    radius = settings->value("treeview_radius", 10).toInt();
-    set_tree_view_style();
-    set_show_status_bar->setIconVisibleInMenu(settings->value("set_show_status_bar", false).toBool());
-    treeView->m_statusBar->setVisible(set_show_status_bar->isIconVisibleInMenu());
-    treeView->p_load(settings);
-    m_dialog->p_load(settings, "file_tree_dialog_");
-    first_set_preview_pos();
-    preview_file_action->setIconVisibleInMenu(settings->value("preview_file_action", false).toBool());
-    preview_file_widget->load(settings, "file_tree_preview_");
-    preview_file_widget->setVisible(preview_file_action->isIconVisibleInMenu());
-    preview_file_widget->updatePreview({}, root_path, true);
-    treeView->updateStatusBar();
-}
-My_Tree_View::My_Tree_View(QWidget *parent, QString *m_root_path_ptr)
-    :QTreeView(parent)
-    ,Tree_View_Root_Interface()
-{
-    root_path_ptr = m_root_path_ptr;
-    setDragDropMode(QAbstractItemView::NoDragDrop);
-    setMouseTracking(true);
-    setTabletTracking(true);
-    m_sizeUpdateTimer->setInterval(1000);
-    connect(m_sizeUpdateTimer, &QTimer::timeout, this, [=]()
-    {
-        My_Tree_View::onSizeCalculated();
-    });
-    connect(m_futureWatcher, &QFutureWatcher<qint64>::finished, this, &My_Tree_View::onSizeCalculated);
-}
-My_Tree_View::~My_Tree_View()
-{
-    m_sizeUpdateTimer->stop();
-    if (m_futureWatcher->isRunning())
-    {
-        m_cancelCalculation = true;
-        m_futureWatcher->cancel();
-    }
-}
-void My_Tree_View::p_save(QSettings *settings)
-{
-    settings->setValue("statusBar_text_color", statusBar_text_color.rgba());
-}
-void My_Tree_View::p_load(QSettings *settings)
-{
-    statusBar_text_color = QColor::fromRgba(settings->value("statusBar_text_color", QColor(50, 50, 50, 255).rgba()).toUInt());
-    updateStatusBar_style();
-    updateStatusBar();
-}
-void My_Tree_View::backToPath()
-{
-    if (this->selectionModel())
-    {
-        this->setRootIndex(proxyModel->mapFromSource(F_model->index(*root_path_ptr)));
-        this->updateStatusBar();
-    }
-}
-void My_Tree_View::dropEvent(QDropEvent *event)
-{
-    QWidget::dropEvent(event);
-}
-void My_Tree_View::dragMoveEvent(QDragMoveEvent *event)
-{
-    QWidget::dragMoveEvent(event);
-}
-void My_Tree_View::dragEnterEvent(QDragEnterEvent *event)
-{
-    QWidget::dragEnterEvent(event);
-}
-void My_Tree_View::dragLeaveEvent(QDragLeaveEvent *event)
-{
-    QWidget::dragLeaveEvent(event);
-}
-void My_Tree_View::mousePressEvent(QMouseEvent *event)
-{
-    if (!indexAt(event->pos()).isValid() && !(QApplication::keyboardModifiers() & Qt::ControlModifier || QApplication::keyboardModifiers() & Qt::ShiftModifier))
-    {
-        this->selectionModel()->clear();
-    }
-    QTreeView::mousePressEvent(event);
-    if (event->button() == Qt::LeftButton)
-    {
-        if (indexAt(event->pos()) != indexAt(event->pos() + QPoint(0, 3)) || indexAt(event->pos()) != indexAt(event->pos() - QPoint(0, 3))|| selectionModel()->selectedIndexes().isEmpty() || (QApplication::keyboardModifiers() & Qt::ControlModifier || QApplication::keyboardModifiers() & Qt::ShiftModifier))
-        {
-            setup_rubber = true;
-            origin_pos = event->pos();
-            m_rubberBand->setGeometry(QRect(origin_pos + QPoint(0, 25), QSize()));
-            m_rubberBand->show();
-        }
-        else
-        {
-            setup_rubber = false;
-            m_rubberBand->hide();
-        }
-    }
-}
-void My_Tree_View::mouseReleaseEvent(QMouseEvent *event)
-{
-    QTreeView::mouseReleaseEvent(event);
-    if (event->button() == Qt::LeftButton && setup_rubber)
-    {
-        setup_rubber = false;
-        m_rubberBand->hide();
-    }
-}
-void My_Tree_View::mouseMoveEvent(QMouseEvent *event)
-{
-    if (event->buttons() & Qt::LeftButton && F_model && proxyModel && selectionModel())
-    {
-        if (setup_rubber && m_rubberBand->isVisible())
-        {
-            QRect rect = QRect(origin_pos + QPoint(0, 25), event->pos() + QPoint(0, 25)).normalized();
-            m_rubberBand->setGeometry(rect);
-            QItemSelection selection;
-            QModelIndex topLeft = indexAt(rect.topLeft());
-            QModelIndex bottomRight = indexAt(rect.bottomRight());
-            if (topLeft.isValid() && bottomRight.isValid())
-            {
-                selection.select(topLeft, bottomRight);
-            }
-            QItemSelectionModel::SelectionFlags flags = QItemSelectionModel::ClearAndSelect;
-            if (QApplication::keyboardModifiers() & Qt::ControlModifier)
-            {
-                flags = QItemSelectionModel::Select;
-            }
-            else if (QApplication::keyboardModifiers() & Qt::ShiftModifier)
-            {
-                flags = QItemSelectionModel::SelectCurrent;
-            }
-            else
-            {
-                flags = QItemSelectionModel::ClearAndSelect;
-            }
-            this->selectionModel()->select(selection, flags);
-            QTreeView::mouseMoveEvent(event);
-        }
-        else
-        {
-            QModelIndexList selectedList = selectionModel()->selectedIndexes();
-            if (!selectedList.isEmpty())
-            {
-                QList<QUrl> urls;
-                for (int i = 0; i < selectedList.count(); i += 4)
-                {
-                    urls.append(QUrl::fromLocalFile(F_model->filePath(proxyModel->mapToSource(selectedList[i]))));
-                }
-                QMimeData *mimeData = new QMimeData;
-                mimeData->setUrls(urls);
-                QDrag *drag = new QDrag(this);
-                drag->setMimeData(mimeData);
-                drag->setPixmap(proxyModel->getIcon(selectedList[0]).pixmap(50, 50));
-                drag->setHotSpot(QPoint(25,25));
-                drag->exec(Qt::MoveAction | Qt::CopyAction, Qt::CopyAction);
-            }
-        }
-    }
-    QWidget::mouseMoveEvent(event);//不喜欢QTreeView自实现的移动
-}
-void My_Tree_View::enterEvent(QEvent *event)
-{
-    My_Tree_View::catch_ptr = this;
-    QWidget::enterEvent(event);
-}
-void My_Tree_View::wheelEvent(QWheelEvent *event)
-{
-    if (QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier)
-    {
-        if (event->angleDelta().y() != 0)
-        {
-            int angle = event->angleDelta().ry();
-            if (angle < 0)
-            {
-                if (this->indentation() > 4 && this->font().pointSize() > 4)
-                {
-                    this->setIndentation(this->indentation() - 4);
-                    this->setIconSize(this->iconSize() - QSize(4, 4));
-                    QFont new_font = this->font();
-                    new_font.setPointSize(new_font.pointSize() - 4);
-                    this->setFont(new_font);
-                }
-            }
-            else
-            {
-                this->setIndentation(this->indentation() + 4);
-                this->setIconSize(this->iconSize() + QSize(4, 4));
-                QFont new_font = this->font();
-                new_font.setPointSize(new_font.pointSize() + 4);
-                this->setFont(new_font);
-            }
-        }
-    }
-    QTreeView::wheelEvent(event);
-}
-void My_Tree_View::updateStatusBar_style()
-{
-    m_statusBar->setStyleSheet(QString("QStatusBar{background:rgba(240,240,240,150); color:rgba(%1,%2,%3,%4); border-radius: 7px 7px;}").arg(statusBar_text_color.red()).arg(statusBar_text_color.green()).arg(statusBar_text_color.blue()).arg(statusBar_text_color.alpha()));
-    statusLabel->setStyleSheet(QString("QLabel{background:rgba(0,0,0,0); color:rgba(%1,%2,%3,%4);}").arg(statusBar_text_color.red()).arg(statusBar_text_color.green()).arg(statusBar_text_color.blue()).arg(statusBar_text_color.alpha()));
-}
-void My_Tree_View::updateStatusBar()
-{
-    QMargins margin = viewportMargins();
-    margin.setBottom(m_statusBar->height() * m_statusBar->isVisible());
-    this->setViewportMargins(margin);
-    temp_folder_total_size = 0;
-    if (!m_statusBar->isVisible())
-    {
-        m_sizeUpdateTimer->stop();
-        if (m_futureWatcher->isRunning())
-        {
-            m_cancelCalculation = true;
-            m_futureWatcher->setPaused(true);
-            m_futureWatcher->cancel();
-            m_futureWatcher->future().cancel();
-        }
-        m_currentDirPath.clear();
-    }
-    if (!m_statusBar->isVisible() || !F_model || !proxyModel || !selectionModel())
-    {
-        return;
-    }
-    QModelIndexList selected = selectionModel()->selectedIndexes();
-    QSet<QModelIndex> uniqueRows;
-    for (const QModelIndex &idx : selected)
-    {
-        if (idx.column() == 0)
-        {
-            uniqueRows.insert(idx);
-        }
-    }
-    qint64 selectedFileCount = 0, selectedFileSize = 0;
-    qint64 selectedFolderCount = 0, selectedFolderChildrenCount = 0;
-    for (const QModelIndex &idx : uniqueRows)
-    {
-        QModelIndex srcIdx = proxyModel->mapToSource(idx);
-        QFileInfo info(F_model->filePath(srcIdx));
-        if (info.isFile())
-        {
-            ++selectedFileCount;
-            selectedFileSize += info.size();
-        }
-        else if (info.isDir())
-        {
-            ++selectedFolderCount;
-            selectedFolderChildrenCount += QDir(info.absoluteFilePath()).entryList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden).count();
-        }
-    }
-    QModelIndex rootProxy = rootIndex();
-    qint64 totalFileCount = 0, totalFileSize = 0;
-    qint64 totalFolderCount = 0;
-    recurseStat(rootProxy, totalFileCount, totalFileSize, totalFolderCount);
+    single_press_mode_action->setChecked(single_press_mode);
+    show_hidden_action->setChecked(settings->value("show_hidden_action", false).toBool());
+    proxyModel->setShowHidden(show_hidden_action->isChecked());
 
-    QStringList path_list;
-    for (int i = 0; i < selected.count(); i += 4)
+    if (use_treeView)
     {
-        path_list << F_model->filePath(proxyModel->mapToSource(selected[i]));
-    }
-    if (path_list != m_currentDirPath)
-    {
-        m_currentDirPath = path_list;
-        if (!m_currentDirPath.isEmpty())
-        {
-            if (m_futureWatcher->isRunning())
-            {
-                m_cancelCalculation = true;
-                m_futureWatcher->setPaused(true);
-                m_futureWatcher->cancel();
-                m_futureWatcher->future().cancel();
-                //m_futureWatcher->waitForFinished(); //delay no more [doge]
-            }
-            m_cancelCalculation = false;
-            temp_folder_total_size = 0;
-            updateFolderSize();
-            m_sizeUpdateTimer->start();
-            for_bar_text = tr("选择: %1 个文件 (共 %2)  %3 个文件夹(包含 %4 项) [总选择大小:%8] \n根文件夹: 总文件: %5 个 (共 %6)  总文件夹: %7 个")
-                    .arg(selectedFileCount)
-                    .arg(formatSize(selectedFileSize))
-                    .arg(selectedFolderCount)
-                    .arg(selectedFolderChildrenCount)
-                    .arg(totalFileCount)
-                    .arg(formatSize(totalFileSize))
-                    .arg(totalFolderCount);
-        }
-    }
-
-    QString statusText = tr("选择: %1 个文件 (共 %2)  %3 个文件夹(包含 %4 项) [总选择大小:%5] \n根文件夹: 总文件: %6 个 (共 %7)  总文件夹: %8 个")
-            .arg(selectedFileCount)
-            .arg(formatSize(selectedFileSize))
-            .arg(selectedFolderCount)
-            .arg(selectedFolderChildrenCount)
-            .arg(temp_folder_total_size)
-            .arg(totalFileCount)
-            .arg(formatSize(totalFileSize))
-            .arg(totalFolderCount);
-    statusLabel->setText(statusText);
-}
-void My_Tree_View::updateFolderSize()
-{
-    if (!this->statusLabel->isVisible())
-    {
-        if (m_futureWatcher->isRunning())
-        {
-            m_cancelCalculation = true;
-            m_futureWatcher->setPaused(true);
-            m_futureWatcher->cancel();
-            m_futureWatcher->future().cancel();
-        }
-        return;
-    }
-    if (m_currentDirPath.isEmpty())
-    {
-        return;
-    }
-    m_cancelCalculation = false;
-    // 异步计算
-    QFuture<qint64> future = QtConcurrent::run([this]() -> qint64
-    {
-        temp_folder_total_size = 0;
-        for (int i = 0; i < m_currentDirPath.count(); ++i)
-        {
-            QFileInfo fileinfo(m_currentDirPath[i]);
-            if (fileinfo.isFile())
-            {
-                if (m_cancelCalculation.load())
-                {
-                    return temp_folder_total_size;
-                }
-                temp_folder_total_size += fileinfo.size();
-            }
-            else if (fileinfo.isDir())
-            {
-                QDirIterator it(m_currentDirPath[i], QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories);
-                while (it.hasNext())
-                {
-                    if (m_cancelCalculation.load())
-                    {
-                        return temp_folder_total_size;
-                    }
-                    it.next();//QDirIterator特性
-                    temp_folder_total_size += it.fileInfo().size();
-                }
-            }
-        }
-        return temp_folder_total_size;
-    });
-    m_futureWatcher->setFuture(future);
-}
-void My_Tree_View::onSizeCalculated()
-{
-    if (!this->statusLabel->isVisible())
-    {
-        return;
-    }
-    if (!m_futureWatcher)
-    {
-        return;
-    }
-    if (m_currentDirPath.isEmpty())
-    {
-        return;
-    }
-    if (!m_futureWatcher->isFinished())
-    {
-        QString sizeStr = formatSize(temp_folder_total_size);
-        statusLabel->setText(for_bar_text.arg(sizeStr + tr("(计算中)")));
-        return;
-    }
-    QFuture<long long> future = m_futureWatcher->future();
-    if (!future.isResultReadyAt(0))
-    {
-        return;
-    }
-    m_sizeUpdateTimer->stop();
-    QString sizeStr = formatSize(future.result());
-    statusLabel->setText(for_bar_text.arg(sizeStr));
-}
-void My_Tree_View::resizeEvent(QResizeEvent *event)
-{
-    QTreeView::resizeEvent(event);
-    updateStatusBar();
-    if (m_statusBar->isVisible())
-    {
-        m_statusBar->setGeometry(0, height() - m_statusBar->height(), width(), m_statusBar->height());
-    }
-}
-QString My_Tree_View::formatSize(qint64 bytes)
-{
-    const char* units[] = {"B", "KiB", "MiB", "GiB"};
-    double value = bytes;
-    int unitIdx = 0;
-    while (unitIdx < 3 && value > 2048.0)
-    {
-        value /= 1024.0;
-        ++unitIdx;
-    }
-    return QString("%1 %2").arg(std::round(value * 100) / 100).arg(units[unitIdx]);
-}
-void My_Tree_View::recurseStat(const QModelIndex proxyParent, qint64 &outFileCount, qint64 &outFileSize, qint64 &outFolderCount)
-{
-    if (model() == proxyModel)
-    {
-        QDir root_dir(F_model->filePath(proxyModel->mapToSource(proxyParent)));
-        auto file_list = root_dir.entryList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden);
-        for (int r = 0; r < file_list.count(); ++r)
-        {
-            QFileInfo info(root_dir.filePath(file_list[r]));
-            if (info.isDir())
-            {
-                ++outFolderCount;
-            }
-            else
-            {
-                ++outFileCount;
-                outFileSize += info.size();
-            }
-        }
+        setSort(settings->value("sort_section", 0).toInt(), settings->value("sort_order", true).toBool() ? Qt::SortOrder::AscendingOrder : Qt::SortOrder::DescendingOrder);
     }
     else
     {
-        auto file_list = proxyModel->flatModel()->file_list();
-        for (int r = 0; r < file_list.count(); ++r)
+        int sort_type = settings->value("sort_type", -1).toInt();
+        switch (sort_type)
         {
-            QFileInfo info(file_list[r]);
-            if (info.isDir())
-            {
-                ++outFolderCount;
-            }
-            else
-            {
-                ++outFileCount;
-                outFileSize += info.size();
-            }
+        case 0:
+        default:
+        {
+            setSort(0, Qt::SortOrder::AscendingOrder);
+            break;
+        }
+        case 1:
+        {
+            setSort(1, Qt::SortOrder::AscendingOrder);
+            break;
+        }
+        case 2:
+        {
+            setSort(3, Qt::SortOrder::AscendingOrder);
+            break;
+        }
+        case 3:
+        {
+            setSort(0, Qt::SortOrder::DescendingOrder);
+            break;
+        }
+        case 4:
+        {
+            setSort(1, Qt::SortOrder::DescendingOrder);
+            break;
+        }
+        case 5:
+        {
+            setSort(3, Qt::SortOrder::DescendingOrder);
+            break;
+        }
         }
     }
+
+    set_show_status_bar->setChecked(settings->value("set_show_status_bar", false).toBool());
+    treeView->setStatusBarVisible(set_show_status_bar->isChecked());
+
+
+
+    hover_color                    = QColor::fromRgba(settings->value("hover_color", QColor(227, 242, 253, 255).rgba()).toUInt());
+    select_color                   = QColor::fromRgba(settings->value("select_color", QColor(0, 170, 255, 255).rgba()).toUInt());
+    alternate_background_color     = QColor::fromRgba(settings->value("alternate_background_color", QColor(0, 0, 0, 15).rgba()).toUInt());
+    radius                         = settings->value("treeview_radius", 10).toInt();
+
+    first_color                    = QColor::fromRgba(settings->value("tree_view_STY_first_color"             , QColor(0, 0, 0)         .rgba())     .toUInt());
+    second_color                   = QColor::fromRgba(settings->value("tree_view_STY_second_color"            , QColor(60, 60, 60)      .rgba())     .toUInt());
+    selected_text_color            = QColor::fromRgba(settings->value("tree_view_STY_selected_text_color"     , QColor(255, 255, 255)   .rgba())     .toUInt());
+    header_color                   = QColor::fromRgba(settings->value("tree_view_STY_header_color"            , QColor(230, 230, 230)   .rgba())     .toUInt());
+    btn_radius                     =                  settings->value("tree_view_STY_btn_radius"              , 10                             )     .toInt();
+    btn_text_color                 = QColor::fromRgba(settings->value("tree_view_STY_btn_text_color"          , QColor(0, 0, 0)         .rgba())     .toUInt());
+    btn_disabled_text_color        = QColor::fromRgba(settings->value("tree_view_STY_btn_disabled_text_color" , QColor(120, 120, 120)   .rgba())     .toUInt());
+    btn_color                      = QColor::fromRgba(settings->value("tree_view_STY_btn_color"               , QColor(0, 0, 0, 25)     .rgba())     .toUInt());
+    btn_hover_color                = QColor::fromRgba(settings->value("tree_view_STY_btn_hover_color"         , QColor(0, 0, 0, 50)     .rgba())     .toUInt());
+    btn_pressed_color              = QColor::fromRgba(settings->value("tree_view_STY_btn_pressed_color"       , QColor(0, 0, 0, 25)     .rgba())     .toUInt());
+    lineEdit_hover_color           = QColor::fromRgba(settings->value("tree_view_STY_lineEdit_hover_color"    , QColor(0, 170, 255, 255).rgba())     .toUInt());
+    hover_border                   =                  settings->value("tree_view_STY_hover_border"            , 1                              )     .toInt();
+    lineEdit_text_color            = QColor::fromRgba(settings->value("tree_view_STY_lineEdit_text_color"     , QColor(40, 40, 40)      .rgba())     .toUInt());
+
+    treeView->statusBar_text_color = QColor::fromRgba(settings->value("statusBar_text_color"    , QColor(50, 50, 50, 255).rgba()).toUInt());
+    treeView->statusBar_radius     =                  settings->value("statusBar_radius"        , 7                             ).toInt();
+    treeView->statusBar_bg_color   = QColor::fromRgba(settings->value("statusBar_bg_color"      , QColor(240,240,240,150).rgba()).toUInt());
+
+
+
+    update_stylesheet();
+
+    treeView->p_load(settings);
+    m_dialog->p_load_no_text(settings, use_treeView ? "file_tree_dialog_" : "file_table_dialog_");
+    first_set_preview_pos();
+    preview_file_action->setChecked(settings->value("preview_file_action", false).toBool());
+    preview_file_widget->load(settings, use_treeView ? "file_tree_preview_" : "file_table_preview_");
+    preview_file_widget->setVisible(preview_file_action->isChecked());
+    preview_file_widget->updatePreview({}, root_path, true);
+
+    treeView->updateStatusBar();
+
+    m_history.clear();
+    m_historyIndex = -1;
+
+    HistoryItem current;
+    current.path = root_path;
+    current.searchPattern = QString();
+    m_history << current;
+    m_historyIndex = 0;
+    updateNavButtons();
 }
-void File_Tree::update_style(QColor theme_color, QColor theme_background_color, QColor theme_text_color, QColor select_text_color, QColor disabled_text_color, QString checked_icon_path)
+bool File_Tree::is_TreeView()
 {
-    m_dialog->update_style(theme_color, theme_background_color, theme_text_color, select_text_color, disabled_text_color, checked_icon_path);
-    preview_file_widget->update_style(theme_color, theme_background_color, theme_text_color, select_text_color, disabled_text_color, checked_icon_path);
+    return treeView ? treeView->isTreeView() : true;
+}
+void File_Tree::set_geometry_host(Carrier_Geometry_Host *host)
+{
+    Basic_Widget::set_geometry_host(host);
+    if (host == nullptr || preview_file_widget == nullptr)
+    {
+        return;
+    }
+    int page = 0;
+    if (now_page != nullptr)
+    {
+        page = *now_page;
+    }
+    host->register_widget(preview_file_widget, page);
+}
+void File_Tree::update_style(QColor  *m_theme_color,
+                             QColor  *m_theme_background_color,
+                             QColor  *m_theme_text_color,
+                             QColor  *m_select_text_color,
+                             QColor  *m_disabled_text_color,
+                             QString *m_checked_icon_path,
+                             QString *m_checked_and_selected_icon_path,
+                             int     *m_radius,
+                             int     *m_icon_size,
+                             QColor  *m_separator_color,
+                             int     *m_min_width,
+                             int     *m_on_blurring_type,
+                             QFont   *m_text_font,
+                             QColor  *m_menu_outline_color,
+                             int     *m_menu_outline_width,
+                             int     *m_blur_radius,
+                             QColor  *m_highlight_color)
+{
+    preview_file_widget->update_style(m_theme_color,
+                                      m_theme_background_color,
+                                      m_theme_text_color,
+                                      m_select_text_color,
+                                      m_disabled_text_color,
+                                      m_checked_icon_path,
+                                      m_checked_and_selected_icon_path,
+                                      m_radius,
+                                      m_icon_size,
+                                      m_separator_color,
+                                      m_min_width,
+                                      m_on_blurring_type,
+                                      m_text_font,
+                                      m_menu_outline_color,
+                                      m_menu_outline_width,
+                                      m_blur_radius,
+                                      m_highlight_color
+                                      );
 }
