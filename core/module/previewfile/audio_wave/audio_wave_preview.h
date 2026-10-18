@@ -29,6 +29,7 @@ protected:
 #include <QFutureWatcher>
 #include <QMutex>
 #include <QRectF>
+#include <QAtomicInteger>
 #include <atomic>
 #include "interfaces/file-preview/preview_file_interface.h"
 
@@ -138,7 +139,7 @@ private slots:
     void onCompressionFinished(QVector<float> ch0, QVector<float> ch1, int compressFactor, uint64_t version);
 private:
     QFutureWatcher<void> m_compressWatcher;
-    std::atomic<uint64_t> m_compressVersion{0};
+    QAtomicInteger<quint64> m_compressVersion{0};
     QMutex m_sampleMutex;
 };
 

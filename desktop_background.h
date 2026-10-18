@@ -84,6 +84,9 @@ public:
     QColor  *highlight_color                = nullptr;
 
     void style_update();
+
+    /// Wayland 下为 false，强制禁用鼠标效果与按键扫描
+    bool mouse_effect_supported = true;
 public:
     int volume;
     qreal rate;

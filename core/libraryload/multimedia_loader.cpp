@@ -14,14 +14,14 @@
 #include <thread>
 #include <chrono>
 #include <cstring>
+#include <cstddef>
 #include <new>
 #include <vector>
 #include <cmath>
 
-#include <sys/mman.h>
-#include <unistd.h>
-
 #include "compile_header/ffmpeg_internal_types.h"
+
+#include "core/tools/my_linux_libs.h"
 
 #ifndef AVSEEK_FLAG_BACKWARD
 #define AVSEEK_FLAG_BACKWARD 1
@@ -32,6 +32,10 @@
 #endif
 #ifndef AVERROR_EOF
 #define AVERROR_EOF     (-541478725)
+#endif
+
+#ifdef USE_PLATFORM_WIN32
+#include "core/tools/pulse/wasapi_player.h"
 #endif
 
 // 允许音量超过 100%,上限 300%
@@ -47,36 +51,8 @@ std::mutex Multimedia_Loader::m_mutex;
 // ============================================================
 static bool isReadableMapped(const void *addr, size_t len)
 {
-    if (!addr || len == 0)
-    {
-        return false;
-    }
-    const uintptr_t p = reinterpret_cast<uintptr_t>(addr);
-    if (p < 0x10000 || p > 0x00007fffffffffffULL)
-    {
-        return false;
-    }
-    if (p + len < p)
-    {
-        return false;
-    }
-    const long pageSize = sysconf(_SC_PAGESIZE);
-    if (pageSize <= 0)
-    {
-        return false;
-    }
-    const uintptr_t ps = static_cast<uintptr_t>(pageSize);
-    const uintptr_t startPage = p & ~(ps - 1);
-    const uintptr_t endPage = (p + len + ps - 1) & ~(ps - 1);
-    for (uintptr_t cur = startPage; cur < endPage; cur += ps)
-    {
-        unsigned char vec = 0;
-        if (mincore(reinterpret_cast<void *>(cur), static_cast<size_t>(ps), &vec) != 0)
-        {
-            return false;
-        }
-    }
-    return true;
+    // 平台相关的映射检查交由 My_Linux_Libs 集中处理
+    return My_Linux_Libs::isReadableMapped(addr, len);
 }
 // ============================================================
 // 从 AVCodec 读取 id
@@ -89,12 +65,15 @@ static bool isReadableMapped(const void *addr, size_t len)
 // ============================================================
 static int readCodecIdFromCodec(void *codec)
 {
+    // [patch:fix_arch]
+    // 原先硬编码 +20 假设 LP64 (x86_64 / aarch64),在 ILP32 上为 +12。
+    // 用 offsetof 让编译器按当前平台自动计算,兼容 i386 / arm32 / x86_64 / aarch64。
     if (!codec)
     {
         return -1;
     }
     int id = -1;
-    memcpy(&id, static_cast<const uint8_t *>(codec) + 20, sizeof(int));
+    memcpy(&id, static_cast<const uint8_t *>(codec) + offsetof(AVCodec, id), sizeof(int));
     return id;
 }
 // ============================================================
@@ -117,8 +96,11 @@ static void *findCodecparInStream(void *stream, int expectedCodecId)
 
     const uint8_t *raw = static_cast<const uint8_t *>(stream);
     const int searchLimit = 512;
+    // [patch:fix_arch]
+    // 原先 += 8 假设 64 位指针,在 ILP32 上会跳槽一半。用 sizeof(void*) 自动适配。
+    const int ptrStride = static_cast<int>(sizeof(void *));
 
-    for (int off = 0; off <= searchLimit - static_cast<int>(sizeof(void *)); off += 8)
+    for (int off = 0; off <= searchLimit - ptrStride; off += ptrStride)
     {
         void *candidate = nullptr;
         memcpy(&candidate, raw + off, sizeof(void *));
@@ -272,16 +254,14 @@ static void updatePosition(Ffmpeg_Player *p, qint64 pos)
     }
     p->position = pos;
 
-    qint64 old = p->maxPositionSeen.load(std::memory_order_relaxed);
+    qint64 old = p->maxPositionSeen.loadRelaxed();
     while (pos > old)
     {
-        if (p->maxPositionSeen.compare_exchange_weak(
-                old, pos,
-                std::memory_order_relaxed,
-                std::memory_order_relaxed))
+        if (p->maxPositionSeen.testAndSetRelaxed(old, pos))
         {
             break;
         }
+        old = p->maxPositionSeen.loadRelaxed();
     }
 
     auto now = std::chrono::steady_clock::now();
@@ -302,10 +282,14 @@ static void closeAudioOutput(Ffmpeg_Player *p)
 {
     if (p->backend == Ffmpeg_Audio_Backend::Pulse && p->pulseSimple)
     {
+#ifdef USE_PLATFORM_WIN32
+        Wasapi_Player::close(p);
+#else
         int err = 0;
         Pulse_Loader::instance()->pa_simple_drain(p->pulseSimple, &err);
         Pulse_Loader::instance()->pa_simple_free(p->pulseSimple);
         p->pulseSimple = nullptr;
+#endif
     }
     else if (p->backend == Ffmpeg_Audio_Backend::Alsa && p->alsaPcm)
     {
@@ -315,11 +299,20 @@ static void closeAudioOutput(Ffmpeg_Player *p)
     }
     p->backend = Ffmpeg_Audio_Backend::None;
 }
+
 static bool openAudioOutput(Ffmpeg_Player *p, int sampleRate, int channels)
 {
     p->audioSampleRate = sampleRate;
     p->audioChannels = channels;
 
+#ifdef USE_PLATFORM_WIN32
+    if (Wasapi_Player::open(p, sampleRate, channels))
+    {
+        p->backend = Ffmpeg_Audio_Backend::Pulse;
+        return true;
+    }
+    return false;
+#else
     auto *pulse = Pulse_Loader::instance();
     if (pulse->isLoaded())
     {
@@ -375,6 +368,7 @@ static bool openAudioOutput(Ffmpeg_Player *p, int sampleRate, int channels)
         return true;
     }
     return false;
+#endif // USE_PLATFORM_WIN32
 }
 static void writeAudioData(Ffmpeg_Player *p, const void *data, size_t frames)
 {
@@ -424,9 +418,13 @@ static void writeAudioData(Ffmpeg_Player *p, const void *data, size_t frames)
 
     if (p->backend == Ffmpeg_Audio_Backend::Pulse && p->pulseSimple)
     {
+#ifdef USE_PLATFORM_WIN32
+        Wasapi_Player::write(p, writePtr, frames);
+#else
         int err = 0;
         size_t bytes = totalSamples * 2;
         Pulse_Loader::instance()->pa_simple_write(p->pulseSimple, writePtr, bytes, &err);
+#endif
     }
     else if (p->backend == Ffmpeg_Audio_Backend::Alsa && p->alsaPcm)
     {
@@ -492,18 +490,18 @@ static QString buildAtempoChain(double totalTempo)
     int stages = 1;
     if (totalTempo < kMin)
     {
-        stages = static_cast<int>(std::ceil(std::log(totalTempo) / std::log(kMin)));
+        stages = static_cast<int>(::ceil(std::log(totalTempo) / std::log(kMin)));
     }
     else if (totalTempo > kMax)
     {
-        stages = static_cast<int>(std::ceil(std::log(totalTempo) / std::log(kMax)));
+        stages = static_cast<int>(::ceil(std::log(totalTempo) / std::log(kMax)));
     }
     if (stages < 1)
     {
         stages = 1;
     }
 
-    double perStage = std::pow(totalTempo, 1.0 / static_cast<double>(stages));
+    double perStage = ::pow(totalTempo, 1.0 / static_cast<double>(stages));
     if (perStage < kMin)
     {
         perStage = kMin;
@@ -591,8 +589,8 @@ bool Multimedia_Loader::buildAudioFilterGraph(Ffmpeg_Player *p, int inSampleRate
         rate = 4.0;
     }
 
-    bool pitchIsDefault = (std::fabs(pitch - 1.0) < 1e-4);
-    bool rateIsDefault = (std::fabs(rate - 1.0) < 1e-4);
+    bool pitchIsDefault = (::fabs(pitch - 1.0) < 1e-4);
+    bool rateIsDefault = (::fabs(rate - 1.0) < 1e-4);
 
     int pitchRate = static_cast<int>(inSampleRate * pitch);
     if (pitchRate <= 0)
@@ -776,16 +774,14 @@ void Multimedia_Loader::fillMeasuredDuration(Ffmpeg_Player *p, void *fmt)
     if (bestUs > 0)
     {
         qint64 ms = bestUs / 1000;
-        qint64 old = p->measuredDurationMs.load(std::memory_order_relaxed);
+        qint64 old = p->measuredDurationMs.loadRelaxed();
         while (ms > old)
         {
-            if (p->measuredDurationMs.compare_exchange_weak(
-                    old, ms,
-                    std::memory_order_relaxed,
-                    std::memory_order_relaxed))
+            if (p->measuredDurationMs.testAndSetRelaxed(old, ms))
             {
                 break;
             }
+            old = p->measuredDurationMs.loadRelaxed();
         }
     }
 }
@@ -1161,7 +1157,7 @@ void Multimedia_Loader::decodeThreadFunc(Ffmpeg_Player *p)
             // 消费 seek 请求
             if (p->seekRequested.exchange(false))
             {
-                qint64 target = p->seekTargetMs.load();
+                qint64 target = p->seekTargetMs.loadRelaxed();
                 int refStream = (p->videoStream >= 0) ? p->videoStream : p->audioStream;
                 bool seekOk = false;
 
@@ -1280,7 +1276,7 @@ void Multimedia_Loader::decodeThreadFunc(Ffmpeg_Player *p)
                     }
 
                     p->lastPositionCbTime = std::chrono::steady_clock::time_point{};
-                    firePositionChanged(p, p->position.load());
+                    firePositionChanged(p, p->position.loadRelaxed());
 
                     reachedEOF = true;
                     break;
@@ -1528,7 +1524,7 @@ void Multimedia_Loader::decodeThreadFunc(Ffmpeg_Player *p)
                                 double deltaMs = static_cast<double>(samples) * 1000.0
                                                  * p->playbackRate.load()
                                                  / static_cast<double>(p->audioSampleRate);
-                                qint64 pts = p->audioClock.load()
+                                qint64 pts = p->audioClock.loadRelaxed()
                                              + static_cast<qint64>(deltaMs);
                                 p->audioClock = pts;
                                 if (p->videoStream < 0)
@@ -1696,7 +1692,7 @@ void Multimedia_Loader::audioDecoderThreadFunc(Ffmpeg_Audio_Decoder *d, uint64_t
     {
         QMetaObject::invokeMethod(d, [d, gen]()
         {
-            if (d->generation.load() == gen && d->finishedCb)
+            if (d->generation.loadRelaxed() == gen && d->finishedCb)
             {
                 d->finishedCb();
             }
@@ -1710,7 +1706,7 @@ void Multimedia_Loader::audioDecoderThreadFunc(Ffmpeg_Audio_Decoder *d, uint64_t
     {
         QMetaObject::invokeMethod(d, [d, gen]()
         {
-            if (d->generation.load() == gen && d->finishedCb)
+            if (d->generation.loadRelaxed() == gen && d->finishedCb)
             {
                 d->finishedCb();
             }
@@ -1722,7 +1718,7 @@ void Multimedia_Loader::audioDecoderThreadFunc(Ffmpeg_Audio_Decoder *d, uint64_t
         ff->m_avformat_close_input(&fmt);
         QMetaObject::invokeMethod(d, [d, gen]()
         {
-            if (d->generation.load() == gen && d->finishedCb)
+            if (d->generation.loadRelaxed() == gen && d->finishedCb)
             {
                 d->finishedCb();
             }
@@ -1737,7 +1733,7 @@ void Multimedia_Loader::audioDecoderThreadFunc(Ffmpeg_Audio_Decoder *d, uint64_t
         ff->m_avformat_close_input(&fmt);
         QMetaObject::invokeMethod(d, [d, gen]()
         {
-            if (d->generation.load() == gen && d->finishedCb)
+            if (d->generation.loadRelaxed() == gen && d->finishedCb)
             {
                 d->finishedCb();
             }
@@ -1754,7 +1750,7 @@ void Multimedia_Loader::audioDecoderThreadFunc(Ffmpeg_Audio_Decoder *d, uint64_t
         ff->m_avformat_close_input(&fmt);
         QMetaObject::invokeMethod(d, [d, gen]()
         {
-            if (d->generation.load() == gen && d->finishedCb)
+            if (d->generation.loadRelaxed() == gen && d->finishedCb)
             {
                 d->finishedCb();
             }
@@ -1769,7 +1765,7 @@ void Multimedia_Loader::audioDecoderThreadFunc(Ffmpeg_Audio_Decoder *d, uint64_t
         ff->m_avformat_close_input(&fmt);
         QMetaObject::invokeMethod(d, [d, gen]()
         {
-            if (d->generation.load() == gen && d->finishedCb)
+            if (d->generation.loadRelaxed() == gen && d->finishedCb)
             {
                 d->finishedCb();
             }
@@ -1886,7 +1882,7 @@ void Multimedia_Loader::audioDecoderThreadFunc(Ffmpeg_Audio_Decoder *d, uint64_t
                     int ch = outChannels;
                     QMetaObject::invokeMethod(d, [d, gen, ba, sr, ch]()
                     {
-                        if (d->generation.load() != gen)
+                        if (d->generation.loadRelaxed() != gen)
                         {
                             return;
                         }
@@ -1903,7 +1899,7 @@ void Multimedia_Loader::audioDecoderThreadFunc(Ffmpeg_Audio_Decoder *d, uint64_t
 
     QMetaObject::invokeMethod(d, [d, gen]()
     {
-        if (d->generation.load() != gen)
+        if (d->generation.loadRelaxed() != gen)
         {
             return;
         }
@@ -2054,17 +2050,15 @@ void Multimedia_Loader::playerSetPosition(void *player, qint64 pos)
     p->audioClock = pos;
     p->position = pos;
 
-    qint64 old = p->maxPositionSeen.load(std::memory_order_relaxed);
+    qint64 old = p->maxPositionSeen.loadRelaxed();
     qint64 cmp = pos;
     while (cmp > old)
     {
-        if (p->maxPositionSeen.compare_exchange_weak(
-                old, cmp,
-                std::memory_order_relaxed,
-                std::memory_order_relaxed))
+        if (p->maxPositionSeen.testAndSetRelaxed(old, cmp))
         {
             break;
         }
+        old = p->maxPositionSeen.loadRelaxed();
     }
 
     p->lastPositionCbTime = std::chrono::steady_clock::time_point{};
@@ -2167,7 +2161,7 @@ qint64 Multimedia_Loader::playerDuration(void *player)
         return 0;
     }
 
-    qint64 measured = p->measuredDurationMs.load(std::memory_order_relaxed);
+    qint64 measured = p->measuredDurationMs.loadRelaxed();
     if (measured > 0)
     {
         return measured;
@@ -2240,7 +2234,7 @@ qint64 Multimedia_Loader::playerDuration(void *player)
     }
 
     qint64 calculatedMs = bestUs / 1000;
-    qint64 seenMs = p->maxPositionSeen.load(std::memory_order_relaxed);
+    qint64 seenMs = p->maxPositionSeen.loadRelaxed();
     return (seenMs > calculatedMs) ? seenMs : calculatedMs;
 }
 int Multimedia_Loader::playerState(void *player)
@@ -2347,7 +2341,7 @@ void Multimedia_Loader::destroyAudioDecoder(void *decoder)
         return;
     }
     d->abort = true;
-    d->generation.fetch_add(1);
+    d->generation.fetchAndAddRelaxed(1);
     if (d->thread.joinable())
     {
         d->thread.join();
@@ -2373,11 +2367,11 @@ void Multimedia_Loader::decoderStart(void *decoder)
     if (d->thread.joinable())
     {
         d->abort = true;
-        d->generation.fetch_add(1);
+        d->generation.fetchAndAddRelaxed(1);
         d->thread.join();
     }
     d->abort = false;
-    const uint64_t gen = d->generation.fetch_add(1) + 1;
+    const uint64_t gen = d->generation.fetchAndAddRelaxed(1) + 1;
     d->thread = std::thread(&Multimedia_Loader::audioDecoderThreadFunc, d, gen);
 }
 void Multimedia_Loader::decoderStop(void *decoder)
@@ -2388,7 +2382,7 @@ void Multimedia_Loader::decoderStop(void *decoder)
         return;
     }
     d->abort = true;
-    d->generation.fetch_add(1);
+    d->generation.fetchAndAddRelaxed(1);
     if (d->thread.joinable())
     {
         d->thread.join();

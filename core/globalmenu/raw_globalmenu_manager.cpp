@@ -1,6 +1,6 @@
 #include "raw_globalmenu_manager.h"
 #include "gmenu_importer.h"
-#include "core/libraryload/x11_loader.h"
+#include "core/tools/my_x11_libs.h"
 #include "core/libraryload/qdbus_loader.h"
 
 #include <QJsonDocument>
@@ -123,7 +123,7 @@ QString Raw_GlobalMenu_Manager::readStringProperty(Window id, const QString &pro
     QByteArray data;
     unsigned long actualType = 0;
     int actualFormat = 0;
-    if (!X11_Loader::instance()->getWindowPropertyRaw(id, propName, 0, data, &actualType, &actualFormat))
+    if (!My_X11_Libs::getWindowPropertyRaw(id, propName, 0, data, &actualType, &actualFormat))
     {
         return QString();
     }
@@ -245,7 +245,7 @@ bool Raw_GlobalMenu_Manager::windowHasMenuProperties(Window id) const
 }
 bool Raw_GlobalMenu_Manager::isWindowValid(Window id) const
 {
-    return X11_Loader::instance()->isWindowValid(id);
+    return My_X11_Libs::isWindowValid(id);
 }
 void Raw_GlobalMenu_Manager::loadMenuForWindow(Window id)
 {

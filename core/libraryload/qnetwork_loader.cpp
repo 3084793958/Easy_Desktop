@@ -40,7 +40,8 @@ QNetwork_Loader::QNetwork_Loader(QObject *parent)
     : QObject(parent)
 {
     loadLibrary();
-    if (isLoaded())
+    // [patch:harden_loaders]
+    if (isLoaded() && m_networkManagerConstructor && m_networkManagerDestructor)
     {
         // 手动分配 QNetworkAccessManager 并构造
         void *rawMemory = ::operator new(Global_Loader::size_QNetworkAccessManager);
@@ -64,7 +65,11 @@ QNetwork_Loader::~QNetwork_Loader()
 int QNetwork_Loader::loadLibrary(bool force)
 {
     return Global_Loader::instance()->loadLibrary(
-                {Global_Loader::defaultPath_Qt5Network, "libQt5Network.so.5", "libQt5Network.so", "Qt5Network"},
+                {Global_Loader::defaultPath_Qt5Network, "libQt5Network.so.5", "libQt5Network.so", "Qt5Network",
+#ifdef USE_PLATFORM_WIN32
+                "Qt5Network.dll",
+#endif
+                },
                 {
                     {reinterpret_cast<void**>(&m_networkManagerConstructor), {"_ZN21QNetworkAccessManagerC1EP7QObject", "_ZN21QNetworkAccessManagerC2EP7QObject"}},
                     {reinterpret_cast<void**>(&m_networkManagerDestructor),  {"_ZN21QNetworkAccessManagerD1Ev", "_ZN21QNetworkAccessManagerD2Ev"}},

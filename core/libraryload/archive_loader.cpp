@@ -41,7 +41,11 @@ Archive_Loader::~Archive_Loader()
 int Archive_Loader::loadLibrary(bool force)
 {
     return Global_Loader::instance()->loadLibrary(
-                    {Global_Loader::defaultPath_libarchive, "libarchive.so.13.1.0", "libarchive.so.13", "libarchive"},
+                    {Global_Loader::defaultPath_libarchive, "libarchive.so.13.1.0", "libarchive.so.13", "libarchive",
+#ifdef USE_PLATFORM_WIN32
+                    "archive-13.dll", "archive.dll",
+#endif
+                    },
                     {
                         {reinterpret_cast<void**>(&m_read_new),                  {"archive_read_new"}},
                         {reinterpret_cast<void**>(&m_read_support_filter_all),   {"archive_read_support_filter_all"}},

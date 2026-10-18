@@ -167,5 +167,5 @@ QString AsyncFileSystemModel::formatSize(qint64 bytes) const
         value /= 1024.0;
         ++unitIdx;
     }
-    return QString("%1 %2").arg(std::round(value * 100) / 100).arg(units[unitIdx]);
+    return QString("%1 %2").arg(::round(value * 100) / 100).arg(units[unitIdx]);
 }

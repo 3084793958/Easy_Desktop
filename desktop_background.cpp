@@ -11,6 +11,8 @@
 
 #include <QGraphicsItem>
 
+#include "core/tools/my_x11_libs.h"
+
 static bool sort_data(Path_Info list1, Path_Info list2);
 
 QSize Desktop_Background::get_Image_Size(QString path)
@@ -157,6 +159,12 @@ void Desktop_Background::Update_Widget()
                 }
             }
         }
+
+        if (mouse_effect_supported && path_list[Path_List_Index].mouse_effect)
+        {
+            btnCheck->m_start();
+        }
+
         updating = false;
         return;
     }
@@ -420,7 +428,8 @@ void Desktop_Background::load_plugin(QString filepath)
                          "QPdf_Loader",
                          "QSvg_Loader",
                          "Rsvg_Loader",
-                         "X11_Loader"}, loader_seek_sender, loader_recive_sender);
+                         "X11_Loader",
+                         "Wayland_Loader"}, loader_seek_sender, loader_recive_sender);
                         plugin_interface->easy_desktop_version(Easy_Desktop_Version::easy_desktop_version(), Easy_Desktop_Version::AKA_name());
                     }
                 }
@@ -788,6 +797,10 @@ void Desktop_Background::Pause()
 }
 void Desktop_Background::Mouse_Play()
 {
+    if (!mouse_effect_supported)
+    {
+        return;
+    }
     if (!btnCheck->m_isRunning())
     {
         btnCheck->m_start();
@@ -912,7 +925,10 @@ Desktop_Background::Desktop_Background(QWidget *parent)
         graphicsView->viewport()->update();
     });
     connect(btnCheck, &keyScan::mouse_move, this, &Desktop_Background::mouse_move_event);
-    btnCheck->start();
+    if (mouse_effect_supported)
+    {
+        btnCheck->start();
+    }
     connect(image_movie, &QMovie::frameChanged, this, [=](int frame)
     {
         if (!image_background->isVisible())
@@ -1001,87 +1017,97 @@ Desktop_Background::Desktop_Background(QWidget *parent)
     });
     connect(loader_seek_sender, &P_Sender::sig_Send_Data, this, [this](QVariant var)
     {
-        if (var.canConvert<QString>())
+        if (!var.canConvert<QString>())
         {
-            QString loader_name = var.toString();
-
-            if (loader_name == "Alsa_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Alsa_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Archive_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Archive_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Cairo_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Cairo_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Ffmpeg_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Ffmpeg_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Glib_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Glib_Loader::instance());
-                return;
-            }
-            else if (loader_name == "KF5_Loader")
-            {
-                loader_recive_sender->Send_Ptr(KF5_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Multimedia_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Multimedia_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Poppler_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Poppler_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Pulse_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Pulse_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Dbus_Loader")
-            {
-                loader_recive_sender->Send_Ptr(QDbus_Loader::instance());
-                return;
-            }
-            else if (loader_name == "QNetwork_Loader")
-            {
-                loader_recive_sender->Send_Ptr(QNetwork_Loader::instance());
-                return;
-            }
-            else if (loader_name == "QPdf_Loader")
-            {
-                loader_recive_sender->Send_Ptr(QPdf_Loader::instance());
-                return;
-            }
-            else if (loader_name == "QSvg_Loader")
-            {
-                loader_recive_sender->Send_Ptr(QSvg_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Rsvg_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Rsvg_Loader::instance());
-                return;
-            }
-            else if (loader_name == "X11_Loader")
-            {
-                loader_recive_sender->Send_Ptr(X11_Loader::instance());
-                return;
-            }
+            loader_recive_sender->Send_Ptr(nullptr);
+            return;
         }
-
+        QString loader_name = var.toString();
+        if (loader_name == "Alsa_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Alsa_Loader_Interface *>(Alsa_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Archive_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Archive_Loader_Interface *>(Archive_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Cairo_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Cairo_Loader_Interface *>(Cairo_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Ffmpeg_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Ffmpeg_Loader_Interface *>(Ffmpeg_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Glib_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Glib_Loader_Interface *>(Glib_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "KF5_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<KF5_Loader_Interface *>(KF5_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Multimedia_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Multimedia_Loader_Interface *>(Multimedia_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Poppler_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Poppler_Loader_Interface *>(Poppler_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Pulse_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Pulse_Loader_Interface *>(Pulse_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Dbus_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<QDbus_Loader_Interface *>(QDbus_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "QNetwork_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<QNetwork_Loader_Interface *>(QNetwork_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "QPdf_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<QPdf_Loader_Interface *>(QPdf_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "QSvg_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<QSvg_Loader_Interface *>(QSvg_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Rsvg_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Rsvg_Loader_Interface *>(Rsvg_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "X11_Loader")
+        {
+            if (!My_X11_Libs::isAvailable())
+            {
+                loader_recive_sender->Send_Ptr(nullptr);
+                return;
+            }
+            loader_recive_sender->Send_Ptr(static_cast<X11_Loader_Interface *>(X11_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Wayland_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Wayland_Loader_Interface *>(Wayland_Loader::instance()));
+            return;
+        }
         loader_recive_sender->Send_Ptr(nullptr);
     });
 }
@@ -1298,7 +1324,7 @@ void Desktop_Background::save(QSettings *settings)
     {
         if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
         {
-            plugin_interface->call_plugin_save();
+            if (Trans_Sender::save_from_button) plugin_interface->call_plugin_save();
         }
     }
 }

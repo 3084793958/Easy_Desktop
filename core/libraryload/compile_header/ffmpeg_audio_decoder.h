@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QString>
 #include <QByteArray>
+#include <QAtomicInteger>
 #include <functional>
 #include <atomic>
 #include <thread>
@@ -17,7 +18,7 @@ public:
     QString fileName;
     std::thread thread;
     std::atomic<bool> abort{false};
-    std::atomic<uint64_t> generation{0};
+    QAtomicInteger<quint64> generation{0};
 
     std::function<void(const QByteArray &, int, int, int, int)> bufferReadyCb;
     std::function<void()> finishedCb;

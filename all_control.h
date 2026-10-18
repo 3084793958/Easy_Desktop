@@ -5,6 +5,14 @@
 #include "setting_widget.h"
 #include "experimental_settings.h"
 
+#ifdef USE_PLATFORM_WIN32
+#  include <QLocalServer>
+#  include <QLocalSocket>
+#  include <QJsonDocument>
+#  include <QJsonObject>
+#  include <QJsonArray>
+#endif
+
 class All_Control : public QWidget
 {
     Q_OBJECT
@@ -58,6 +66,18 @@ public:
     bool        m_icon_theme_default_cached    = false;
     bool        m_icon_theme_customized       = false;
 
+#ifdef USE_PLATFORM_WIN32
+    QString file_open_way_process = "explorer.exe";
+    QString file_open_path_process = "explorer.exe /select,%F";
+    QString file_open_info_process = "rundll32.exe shell32.dll,Control_RunDLL";
+    QString terminal_process = "wt.exe -d";
+    QString compressor_process = "7z a -tzip %F.zip %F";
+    QString compressor_zip_process = "7z a -tzip %F.zip %F";
+    QString compressor_7z_process = "7z a -t7z %F.7z %F";
+    QString compressor_extract_process = "7z x %F";
+    QString compressor_extract_here_process = "7z x %F -o.";
+    QString compressor_extract_to_specifypath_process = "7z x %F -o%F.dir";
+#else
     QString file_open_way_process = "dde-file-manager -d -o";
     QString file_open_path_process = "dde-file-manager --show-item";
     QString file_open_info_process = "dde-file-manager -p";
@@ -69,6 +89,10 @@ public:
     QString compressor_extract_process = "deepin-compressor %F extract";
     QString compressor_extract_here_process = "deepin-compressor %F extract_here";
     QString compressor_extract_to_specifypath_process = "deepin-compressor %F extract_to_specifypath";
+#endif
+
+    /// Wayland 下鼠标效果壁纸不可用
+    bool mouse_effect_supported = true;
 
     void Move_To_Workspace(int human_index);
     void Refresh_geometry(QRect geometry);
@@ -85,6 +109,9 @@ private:
     QTimer *stay_on_top_timer = new QTimer(this);
     QTimer *workspace_timer = new QTimer(this);
     QTimer *auto_save_timer = new QTimer(this);
+#ifdef USE_PLATFORM_WIN32
+    QLocalServer *m_localServer = nullptr;
+#endif
 private slots:
     void dbus_slot(const QVariantList &message);
 };

@@ -19,6 +19,8 @@ public:
 
     static std::atomic<Trans_Sender *> m_instance;
     static std::mutex m_mutex;
+
+    static bool save_from_button;//临时借用一下
 signals:
     void Trans_sig();
 };

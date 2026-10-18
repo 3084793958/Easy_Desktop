@@ -1,6 +1,7 @@
 ﻿#ifndef PREVIEW_FILE_WIDGET_H
 #define PREVIEW_FILE_WIDGET_H
 
+#include <QAtomicInteger>
 #include <atomic>
 
 #include "core/basic_widget.h"
@@ -50,7 +51,7 @@ private:
     QTimer *m_sizeUpdateTimer = new QTimer(this);
     QFutureWatcher<qint64> *m_futureWatcher = new QFutureWatcher<qint64>(this);
     QString m_currentDirPath = QString();
-    std::atomic<qint64> temp_folder_total_size{0};
+    QAtomicInteger<qint64> temp_folder_total_size{0};
     std::atomic<bool> m_cancelCalculation{false};
     char m_padding[7];
 private slots:

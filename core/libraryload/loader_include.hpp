@@ -16,5 +16,6 @@
 #include "qsvg_loader.h"
 #include "rsvg_loader.h"
 #include "x11_loader.h"
+#include "wayland_loader.h"
 
 #endif // LOADER_INCLUDE_HPP

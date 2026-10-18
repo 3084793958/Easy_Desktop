@@ -126,51 +126,51 @@ void Visual_NET_Chart::timeout_slot()
         {
             if (Tra_count_time > Rec_count_time)
             {
-                d_Y_Rec /= std::pow(1024, Tra_count_time - Rec_count_time);
+                d_Y_Rec /= ::pow(1024, Tra_count_time - Rec_count_time);
                 Rec_count_time = Tra_count_time;
             }
             else
             {
-                d_Y_Tra /= std::pow(1024, Rec_count_time - Tra_count_time);
+                d_Y_Tra /= ::pow(1024, Rec_count_time - Tra_count_time);
                 Tra_count_time = Rec_count_time;
             }
         }
         //
         for (int i = 0; i < Tra_data_vec.size(); i++)
         {
-            sec_series->append(i, -Tra_data_vec.at(i) / std::pow(1024, Tra_count_time));
+            sec_series->append(i, -Tra_data_vec.at(i) / ::pow(1024, Tra_count_time));
         }
         for (int i = 0; i < Rec_data_vec.size(); i++)
         {
-            series->append(i, Rec_data_vec.at(i) / std::pow(1024, Rec_count_time));
+            series->append(i, Rec_data_vec.at(i) / ::pow(1024, Rec_count_time));
         }
         if (Tra_count_time == 0)
         {
-            Tra_str = QString("%1B/s").arg(std::round(Tra_data_vec.last() / std::pow(1024, Tra_count_time) * 100) / 100);
+            Tra_str = QString("%1B/s").arg(::round(Tra_data_vec.last() / ::pow(1024, Tra_count_time) * 100) / 100);
         }
         else if (Tra_count_time == 1)
         {
-            Tra_str = QString("%1KiB/s").arg(std::round(Tra_data_vec.last() / std::pow(1024, Tra_count_time) * 100) / 100);
+            Tra_str = QString("%1KiB/s").arg(::round(Tra_data_vec.last() / ::pow(1024, Tra_count_time) * 100) / 100);
         }
         else
         {
-            Tra_str = QString("%1MiB/s").arg(std::round(Tra_data_vec.last() / std::pow(1024, Tra_count_time) * 100) / 100);
+            Tra_str = QString("%1MiB/s").arg(::round(Tra_data_vec.last() / ::pow(1024, Tra_count_time) * 100) / 100);
         }
         if (Rec_count_time == 0)
         {
-            Rec_str = QString("%1B/s").arg(std::round(Rec_data_vec.last() / std::pow(1024, Rec_count_time) * 100) / 100);
+            Rec_str = QString("%1B/s").arg(::round(Rec_data_vec.last() / ::pow(1024, Rec_count_time) * 100) / 100);
         }
         else if (Rec_count_time == 1)
         {
-            Rec_str = QString("%1KiB/s").arg(std::round(Rec_data_vec.last() / std::pow(1024, Rec_count_time) * 100) / 100);
+            Rec_str = QString("%1KiB/s").arg(::round(Rec_data_vec.last() / ::pow(1024, Rec_count_time) * 100) / 100);
         }
         else
         {
-            Rec_str = QString("%1MiB/s").arg(std::round(Rec_data_vec.last() / std::pow(1024, Rec_count_time) * 100) / 100);
+            Rec_str = QString("%1MiB/s").arg(::round(Rec_data_vec.last() / ::pow(1024, Rec_count_time) * 100) / 100);
         }
         sec_series->setName(QString("上行:%1").arg(Tra_str));
         series->setName(QString("下行:%1").arg(Rec_str));
-        axisY->setRange(-std::round(d_Y_Tra * 100) / 100, std::round(d_Y_Rec * 100) / 100);
+        axisY->setRange(-::round(d_Y_Tra * 100) / 100, ::round(d_Y_Rec * 100) / 100);
         //
         chartView->update();
     }

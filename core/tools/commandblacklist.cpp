@@ -50,6 +50,18 @@ CommandBlacklist::CommandBlacklist()
     addRegexRule("sudo",
                  R"((^|[\s;|&])(sudo|su|pkexec)\s)",
                  "提权命令");
+
+#ifdef USE_PLATFORM_WIN32
+    m_dangerousPrograms << "format" << "diskpart" << "bcdedit"
+                        << "reg" << "cipher" << "vssadmin";
+    m_dangerousSubstrings << "del /f /s /q" << "rd /s /q"
+                          << "format c:" << "bcdedit /delete";
+    addRegexRule("del_force",   R"((^|[\s&|])del\s+/[a-zA-Z]*[fFsS])", "强制删除");
+    addRegexRule("rd_force",    R"((^|[\s&|])rd\s+/[a-zA-Z]*[sS])",  "强制删除目录");
+    addRegexRule("format_drive",R"((^|[\s&|])format\s+[a-zA-Z]:)",    "格式化磁盘");
+    addRegexRule("bcdedit",     R"((^|[\s&|])bcdedit\s)",             "修改启动配置");
+    addRegexRule("diskpart",    R"((^|[\s&|])diskpart\b)",            "磁盘管理");
+#endif
 }
 void CommandBlacklist::addRegexRule(const QString &name,
                                     const QString &pattern,

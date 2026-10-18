@@ -49,7 +49,11 @@ int Ffmpeg_Loader::loadLibrary(bool force)
     int retFormat = loader->loadLibrary(
         {Global_Loader::defaultPath_libavformat,
          "libavformat.so.60", "libavformat.so.59", "libavformat.so.58",
-         "libavformat.so", "avformat"},
+         "libavformat.so", "avformat",
+#ifdef USE_PLATFORM_WIN32
+         "avformat-60.dll", "avformat-59.dll", "avformat-58.dll", "avformat.dll",
+#endif
+         },
         {
             {reinterpret_cast<void **>(&m_avformat_open_input),        {"avformat_open_input"}},
             {reinterpret_cast<void **>(&m_avformat_find_stream_info),  {"avformat_find_stream_info"}},
@@ -69,7 +73,11 @@ int Ffmpeg_Loader::loadLibrary(bool force)
     int retCodec = loader->loadLibrary(
         {Global_Loader::defaultPath_libavcodec,
          "libavcodec.so.60", "libavcodec.so.59", "libavcodec.so.58",
-         "libavcodec.so", "avcodec"},
+         "libavcodec.so", "avcodec",
+#ifdef USE_PLATFORM_WIN32
+         "avcodec-60.dll", "avcodec-59.dll", "avcodec-58.dll", "avcodec.dll",
+#endif
+         },
         {
             {reinterpret_cast<void **>(&m_avcodec_find_decoder),              {"avcodec_find_decoder"}},
             {reinterpret_cast<void **>(&m_avcodec_alloc_context3),            {"avcodec_alloc_context3"}},
@@ -90,7 +98,11 @@ int Ffmpeg_Loader::loadLibrary(bool force)
     int retUtil = loader->loadLibrary(
         {Global_Loader::defaultPath_libavutil,
          "libavutil.so.58", "libavutil.so.57", "libavutil.so.56",
-         "libavutil.so", "avutil"},
+         "libavutil.so", "avutil",
+#ifdef USE_PLATFORM_WIN32
+         "avutil-58.dll", "avutil-57.dll", "avutil-56.dll", "avutil.dll",
+#endif
+         },
         {
             {reinterpret_cast<void **>(&m_av_frame_alloc),             {"av_frame_alloc"}},
             {reinterpret_cast<void **>(&m_av_frame_free),              {"av_frame_free"}},
@@ -114,7 +126,11 @@ int Ffmpeg_Loader::loadLibrary(bool force)
     int retScale = loader->loadLibrary(
         {Global_Loader::defaultPath_libswscale,
          "libswscale.so.7", "libswscale.so.6", "libswscale.so.5",
-         "libswscale.so", "swscale"},
+         "libswscale.so", "swscale",
+#ifdef USE_PLATFORM_WIN32
+         "swscale-7.dll", "swscale-6.dll", "swscale-5.dll", "swscale.dll",
+#endif
+         },
         {
             {reinterpret_cast<void **>(&m_sws_getContext),   {"sws_getContext"}},
             {reinterpret_cast<void **>(&m_sws_scale),        {"sws_scale"}},
@@ -127,7 +143,11 @@ int Ffmpeg_Loader::loadLibrary(bool force)
     int retResample = loader->loadLibrary(
         {Global_Loader::defaultPath_libswresample,
          "libswresample.so.4", "libswresample.so.3",
-         "libswresample.so", "swresample"},
+         "libswresample.so", "swresample",
+#ifdef USE_PLATFORM_WIN32
+         "swresample-4.dll", "swresample-3.dll", "swresample.dll",
+#endif
+         },
         {
             {reinterpret_cast<void **>(&m_swr_alloc_set_opts),  {"swr_alloc_set_opts"}},
             {reinterpret_cast<void **>(&m_swr_init),            {"swr_init"}},
@@ -141,7 +161,11 @@ int Ffmpeg_Loader::loadLibrary(bool force)
     int retFilter = loader->loadLibrary(
         {Global_Loader::defaultPath_libavfilter,
          "libavfilter.so.9", "libavfilter.so.8", "libavfilter.so.7",
-         "libavfilter.so", "avfilter"},
+         "libavfilter.so", "avfilter",
+#ifdef USE_PLATFORM_WIN32
+         "avfilter-9.dll", "avfilter-8.dll", "avfilter-7.dll", "avfilter.dll",
+#endif
+         },
         {
             {reinterpret_cast<void **>(&m_avfilter_get_by_name),            {"avfilter_get_by_name"}},
             {reinterpret_cast<void **>(&m_avfilter_graph_alloc),            {"avfilter_graph_alloc"}},

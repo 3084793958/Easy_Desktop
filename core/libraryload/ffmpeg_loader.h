@@ -4,6 +4,7 @@
 #include <QString>
 #include <atomic>
 #include <mutex>
+#include <stddef.h>
 
 #include "compile_header/ffmpeg_internal_types.h"
 #include "interfaces/loader/ffmpeg_loader_interface.h"

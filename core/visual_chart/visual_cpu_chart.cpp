@@ -118,7 +118,7 @@ void Visual_CPU_Chart::timeout_slot()
     if (channel < send_cpu_data_list.count() && channel >= 0)
     {
         m_data = *(send_cpu_data_list[channel]);
-        double res = std::round(m_data.back() * 100) / 100;
+        double res = ::round(m_data.back() * 100) / 100;
         if (channel != 0)
         {
             series->setName(tr("CPU") + QString("%1:%2%").arg(channel - 1).arg(res));
@@ -135,12 +135,12 @@ void Visual_CPU_Chart::timeout_slot()
             return;
         }
         m_data = *(send_cpu_data_list[1]);
-        double res = std::round(m_data.back() * 100) / 100;
+        double res = ::round(m_data.back() * 100) / 100;
         series->setName(tr("CPU") + QString("%1:%2%").arg(1).arg(res));
 
         for (int i = 2; i < send_cpu_data_list.count(); ++i)
         {
-            double res = std::round(send_cpu_data_list[i]->back() * 100) / 100;
+            double res = ::round(send_cpu_data_list[i]->back() * 100) / 100;
             series_list[i - 2]->setName(tr("CPU") + QString("%1:%2%").arg(i).arg(res));
             series_list[i - 2]->clear();
             for (int j = 0; j < send_cpu_data_list[i]->size(); ++j)

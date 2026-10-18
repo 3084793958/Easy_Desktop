@@ -148,11 +148,18 @@ Process_Widget::Process_Widget(QWidget *parent)
     setting_menu->addSeparator();
     setting_menu->addAction(set_process);
     setting_menu->addAction(set_by_desktop);
+#ifdef USE_PLATFORM_WIN32
+    set_by_desktop->setEnabled(false);
+#endif
     menu->addAction(break_out);
     menu->addAction(clean_break_out);
     menu->addMenu(setting_menu);
     Basic_Widget::basic_context(menu);
+#ifdef USE_PLATFORM_WIN32
+    process_string = "dir";
+#else
     process_string = "ls";
+#endif
     running_path = QDir::homePath();
     connect(this, &Basic_Widget::size_changed, this, [=](QSize size)
     {

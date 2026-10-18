@@ -35,7 +35,9 @@ My_Program_Container::My_Program_Container(QWidget *parent)
 
     // 附加到 Container_Widget:菜单栏将作为 My_Program_Container 的子控件,
     // 位置根据 Container_Widget 的几何动态计算(在上/下/左/右外侧)
+#ifdef USE_PLATFORM_X11
     globalMenuManager = new GlobalMenu_Manager(Container_Widget, this, this);
+#endif
 
     connect(this, &Basic_Widget::size_changed, this, [=] (QSize size)
     {
@@ -84,6 +86,23 @@ void My_Program_Container::wheelEvent(QWheelEvent *event)
 }
 void My_Program_Container::contextMenuEvent(QContextMenuEvent *event)
 {
+    if (!My_X11_Libs::isAvailable())
+    {
+        set_program->setEnabled(false);
+        break_program->setEnabled(false);
+        focus_action->setEnabled(false);
+        set_distance_action->setEnabled(false);
+        set_delta_action->setEnabled(false);
+        set_target_radius_action->setEnabled(false);
+        set_mask_action->setEnabled(false);
+        set_mask_numeric_action->setEnabled(false);
+        clear_mask_action->setEnabled(false);
+        toggle_menu_action->setEnabled(false);
+        set_menu_edge_action->setEnabled(false);
+        set_menu_appearance_action->setEnabled(false);
+    }
+    else
+    {
     set_program->setEnabled(targetWindow == 0);
     break_program->setEnabled(targetWindow != 0);
     focus_action->setEnabled(targetWindow != 0);
@@ -96,6 +115,7 @@ void My_Program_Container::contextMenuEvent(QContextMenuEvent *event)
     if (globalMenuManager != nullptr)
     {
         toggle_menu_action->setText(globalMenuManager->isVisible() ? tr("隐藏菜单栏") : tr("显示菜单栏"));
+    }
     }
     QAction *know_what = menu->exec(mapToGlobal(event->pos()));
     if (know_what == set_program)

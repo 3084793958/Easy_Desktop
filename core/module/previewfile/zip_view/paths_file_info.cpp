@@ -1,5 +1,6 @@
 #include "paths_file_info.h"
 #include <math.h>
+#include <cmath>
 
 Paths_File_Info::Paths_File_Info(QString m_name, QString m_date, QString m_time, QString m_length)
     :name(m_name)
@@ -17,5 +18,5 @@ QString Paths_File_Info::formatSize(qint64 bytes)
         value /= 1024.0;
         ++unitIdx;
     }
-    return QString("%1 %2").arg(std::round(value * 100) / 100).arg(units[unitIdx]);
+    return QString("%1 %2").arg(::round(value * 100) / 100).arg(units[unitIdx]);
 }

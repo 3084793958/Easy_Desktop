@@ -363,7 +363,7 @@ QImage *QPdf_Backend::getOrCreateThumbnail(int page) const
     }
     const qreal scale = kThumbWidth / pagePt.width();
     const int pxW = kThumbWidth;
-    const int pxH = qMax(1, static_cast<int>(std::ceil(pagePt.height() * scale)));
+    const int pxH = qMax(1, static_cast<int>(::ceil(pagePt.height() * scale)));
     QImage img = m_loader->documentRender(m_document, page, QSize(pxW, pxH));
     if (img.isNull())
     {
@@ -381,8 +381,8 @@ QImage QPdf_Backend::renderPageSync(int page, qreal zoom, bool lowQuality)
     }
     const QSizeF pagePt = pageSize(page);
     const qreal effectiveZoom = lowQuality ? zoom * 0.5 : zoom;
-    int pxW = static_cast<int>(std::ceil(pagePt.width()  * effectiveZoom));
-    int pxH = static_cast<int>(std::ceil(pagePt.height() * effectiveZoom));
+    int pxW = static_cast<int>(::ceil(pagePt.width()  * effectiveZoom));
+    int pxH = static_cast<int>(::ceil(pagePt.height() * effectiveZoom));
     if (pxW <= 0 || pxH <= 0)
     {
         return QImage();
@@ -393,7 +393,7 @@ QImage QPdf_Backend::renderPageSync(int page, qreal zoom, bool lowQuality)
         || static_cast<qint64>(pxW) * pxH > kMaxRenderPixels)
     {
         const qreal s1 = static_cast<qreal>(kMaxRenderDim) / qMax(pxW, pxH);
-        const qreal s2 = std::sqrt(static_cast<qreal>(kMaxRenderPixels)
+        const qreal s2 = ::sqrt(static_cast<qreal>(kMaxRenderPixels)
                                    / (static_cast<qreal>(pxW) * pxH));
         const qreal s  = qMin(qMin(s1, s2), 1.0);
         pxW = qMax(1, static_cast<int>(pxW * s));
@@ -428,7 +428,12 @@ void QPdf_Backend::requestPageAsync(int page, qreal zoom)
             return;
         }
         QImage *heap = new QImage(img);
-        m_pageCache.insert(key, heap, qMax(1, static_cast<int>(heap->sizeInBytes())));
+        // [patch:32bit_atomic_cache_pro] 钳制 cost 到 INT_MAX
+        const qint64 _bytes = static_cast<qint64>(heap->width())
+                            * static_cast<qint64>(heap->height())
+                            * static_cast<qint64>(heap->depth()) / 8;
+        const int _cost = static_cast<int>(qMin<qint64>(_bytes, std::numeric_limits<int>::max()));
+        m_pageCache.insert(key, heap, qMax(1, _cost));
         emit pageRendered(page, zoomMilli);
     });
     watcher->setFuture(QtConcurrent::run(m_renderPool, [this, page, zoom, lowQuality]()
@@ -462,10 +467,10 @@ void QPdf_Backend::paintPage(QPainter *painter, int page, qreal zoom,
         // 高清时 == zoom;低质量时 == zoom * 0.5
         const qreal pageToImgScale = img->width() / pagePt.width();
 
-        const int ix  = static_cast<int>(std::floor(visiblePageRect.left()   * pageToImgScale));
-        const int iy  = static_cast<int>(std::floor(visiblePageRect.top()    * pageToImgScale));
-        const int ix2 = static_cast<int>(std::ceil (visiblePageRect.right()  * pageToImgScale)) + 1;
-        const int iy2 = static_cast<int>(std::ceil (visiblePageRect.bottom() * pageToImgScale)) + 1;
+        const int ix  = static_cast<int>(::floor(visiblePageRect.left()   * pageToImgScale));
+        const int iy  = static_cast<int>(::floor(visiblePageRect.top()    * pageToImgScale));
+        const int ix2 = static_cast<int>(::ceil (visiblePageRect.right()  * pageToImgScale)) + 1;
+        const int iy2 = static_cast<int>(::ceil (visiblePageRect.bottom() * pageToImgScale)) + 1;
         QRect srcRect(ix, iy, ix2 - ix, iy2 - iy);
         srcRect = srcRect.intersected(QRect(0, 0, img->width(), img->height()));
         if (srcRect.isEmpty())
@@ -624,8 +629,8 @@ void QPdfViewWidget::rebuildLayout()
     for (int i = 0; i < n; ++i)
     {
         const QSizeF sz = m_backend->estimatedPageSize(i);
-        m_pageLayouts[i].width  = static_cast<int>(std::ceil(sz.width()  * m_zoom));
-        m_pageLayouts[i].height = static_cast<int>(std::ceil(sz.height() * m_zoom));
+        m_pageLayouts[i].width  = static_cast<int>(::ceil(sz.width()  * m_zoom));
+        m_pageLayouts[i].height = static_cast<int>(::ceil(sz.height() * m_zoom));
     }
 
     qreal y = 0.0;
@@ -699,8 +704,8 @@ void QPdfViewWidget::updateScrollBars()
 
     const int vpW = viewport()->width();
     const int vpH = viewport()->height();
-    const int totalW = static_cast<int>(std::ceil(bounds.width()));
-    const int totalH = static_cast<int>(std::ceil(bounds.height()));
+    const int totalW = static_cast<int>(::ceil(bounds.width()));
+    const int totalH = static_cast<int>(::ceil(bounds.height()));
 
     horizontalScrollBar()->setRange(0, qMax(0, totalW - vpW));
     verticalScrollBar()->setRange(0, qMax(0, totalH - vpH));
@@ -906,6 +911,6 @@ void QPdfViewWidget::updateCurrentPage()
 QSize QPdfViewWidget::pagePixelSize(int page, qreal zoom) const
 {
     const QSizeF szPt = m_backend->estimatedPageSize(page);
-    return QSize(static_cast<int>(std::ceil(szPt.width() * zoom)),
-                 static_cast<int>(std::ceil(szPt.height() * zoom)));
+    return QSize(static_cast<int>(::ceil(szPt.width() * zoom)),
+                 static_cast<int>(::ceil(szPt.height() * zoom)));
 }

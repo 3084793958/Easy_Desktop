@@ -5,16 +5,74 @@
 #include <QString>
 #include <QUrl>
 #include <QList>
+#include <QAtomicInteger>
 #include <functional>
 #include <atomic>
+
+// [patch:32bit_atomic_cache_pro]
+// 32 位平台下 std::atomic<qint64> 可能依赖 libatomic;
+// 改用 QAtomicInteger, 让 Qt 内联 cmpxchg8b / ldrexd 序列。
+// 仅 8 字节原子类型改写; bool/int/qreal 保持 std::atomic。
 #include <thread>
 #include <mutex>
 #include <chrono>
+#include <cstring>
 
 #include "ffmpeg_internal_types.h"
 #include "ffmpeg_video_item.h"
 
 struct pa_simple;
+
+// [patch:no_libatomic]
+// std::atomic<qreal> 在 i386 / arm32 上可能生成对 __atomic_* 的调用, 需要链接 -latomic。
+// 用 QAtomicInteger<quint64> 存 IEEE754 位模式, Qt 保证编译期内联 8 字节原子指令。
+// 接口与 std::atomic<qreal> 兼容: load() / loadRelaxed() / store() / storeRelaxed() /
+//                                    operator= / operator qreal()
+class AtomicQReal
+{
+public:
+    AtomicQReal() = default;
+    AtomicQReal(qreal v) { storeRelaxed(v); }
+
+    AtomicQReal &operator=(qreal v) { storeRelaxed(v); return *this; }
+    operator qreal() const { return loadRelaxed(); }
+
+    qreal load() const { return loadRelaxed(); }
+    qreal load(std::memory_order) const { return loadRelaxed(); }
+    qreal loadRelaxed() const
+    {
+        quint64 bits = m_bits.loadRelaxed();
+        qreal v;
+        std::memcpy(&v, &bits, sizeof(v));
+        return v;
+    }
+    qreal loadAcquire() const
+    {
+        quint64 bits = m_bits.loadAcquire();
+        qreal v;
+        std::memcpy(&v, &bits, sizeof(v));
+        return v;
+    }
+
+    void store(qreal v) { storeRelaxed(v); }
+    void store(qreal v, std::memory_order) { storeRelaxed(v); }
+    void storeRelaxed(qreal v)
+    {
+        quint64 bits;
+        std::memcpy(&bits, &v, sizeof(bits));
+        m_bits.storeRelaxed(bits);
+    }
+    void storeRelease(qreal v)
+    {
+        quint64 bits;
+        std::memcpy(&bits, &v, sizeof(bits));
+        m_bits.storeRelease(bits);
+    }
+
+private:
+    QAtomicInteger<quint64> m_bits{0x3FF0000000000000ULL};  // 1.0 的 IEEE754 位模式
+};
+
 typedef struct _snd_pcm snd_pcm_t;
 
 enum class Ffmpeg_Audio_Backend
@@ -78,10 +136,10 @@ public:
     std::atomic<bool> paused{false};
     std::atomic<int> state{StoppedState};
     std::atomic<int> mediaStatus{NoMedia};
-    std::atomic<qint64> position{0};
+    QAtomicInteger<qint64> position{0};
     std::atomic<int> volume{100};
-    std::atomic<qreal> playbackRate{1.0};
-    std::atomic<qreal> pitch{1.0};
+    AtomicQReal playbackRate{1.0};
+    AtomicQReal pitch{1.0};
 
     Ffmpeg_Video_Item *videoItem = nullptr;
 
@@ -90,7 +148,7 @@ public:
     snd_pcm_t *alsaPcm = nullptr;
     int audioSampleRate = 44100;
     int audioChannels = 2;
-    std::atomic<qint64> audioClock{0};
+    QAtomicInteger<qint64> audioClock{0};
 
     // avfilter 上下文全部 void *，只在 decode 线程访问
     void *filterGraph = nullptr;
@@ -109,14 +167,14 @@ public:
     int inChannelLayout = 0;
 
     std::atomic<bool> seekRequested{false};
-    std::atomic<qint64> seekTargetMs{0};
+    QAtomicInteger<qint64> seekTargetMs{0};
     std::atomic<bool> restartSameEntryPending{false};
 
     std::atomic<bool> firstFrameDecoded{false};
     std::atomic<bool> videoClockReset{true};
 
-    std::atomic<qint64> maxPositionSeen{0};
-    std::atomic<qint64> measuredDurationMs{0};
+    QAtomicInteger<qint64> maxPositionSeen{0};
+    QAtomicInteger<qint64> measuredDurationMs{0};
     std::chrono::steady_clock::time_point lastPositionCbTime;
 
     std::function<void(qint64)> positionCb;

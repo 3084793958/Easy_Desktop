@@ -7,12 +7,12 @@ namespace Easy_Desktop_Version
 {
     inline P_Version easy_desktop_version()
     {
-        return P_Version{1, 2, 0};
+        return P_Version{1, 2, 1};
     }
 
     inline QString AKA_name()
     {
-        return QStringLiteral("d26.10.10");
+        return QStringLiteral("d26.10.17");
     }
 }
 

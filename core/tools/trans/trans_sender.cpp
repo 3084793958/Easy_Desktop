@@ -2,6 +2,7 @@
 
 std::atomic<Trans_Sender *> Trans_Sender::m_instance{nullptr};
 std::mutex Trans_Sender::m_mutex;
+bool Trans_Sender::save_from_button = false;
 
 Trans_Sender *Trans_Sender::instance()
 {

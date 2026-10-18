@@ -103,7 +103,7 @@ private:
     QTimer *m_sizeUpdateTimer = nullptr;
     QFutureWatcher<qint64> *m_futureWatcher = nullptr;
     QStringList m_currentDirPath = {};
-    std::atomic<qint64> temp_folder_total_size{0};
+    QAtomicInteger<qint64> temp_folder_total_size{0};
     std::atomic<bool> m_cancelCalculation{false};
     QString for_bar_text = "";
 

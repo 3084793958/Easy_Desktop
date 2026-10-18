@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <mutex>
+#include <stddef.h>
 #include "interfaces/loader/archive_loader_interface.h"
 
 class Archive_Loader : public Archive_Loader_Interface

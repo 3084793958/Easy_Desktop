@@ -731,18 +731,18 @@ int Annotation_Manager::findAnnotationAt(const QPointF &pagePos, int page,
                 qreal dist;
                 if (t <= 0.0)
                 {
-                    dist = std::sqrt(QPointF::dotProduct(AP, AP));
+                    dist = ::sqrt(QPointF::dotProduct(AP, AP));
                 }
                 else if (t >= 1.0)
                 {
                     QPointF BP = pagePos - B;
-                    dist = std::sqrt(QPointF::dotProduct(BP, BP));
+                    dist = ::sqrt(QPointF::dotProduct(BP, BP));
                 }
                 else
                 {
                     QPointF proj = A + t * AB;
                     QPointF diff = pagePos - proj;
-                    dist = std::sqrt(QPointF::dotProduct(diff, diff));
+                    dist = ::sqrt(QPointF::dotProduct(diff, diff));
                 }
                 if (dist <= hitRadius)
                 {

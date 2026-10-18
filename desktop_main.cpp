@@ -404,6 +404,8 @@ void Desktop_Control_Dock::contextMenuEvent(QContextMenuEvent *event)
 Desktop_Main::Desktop_Main(QWidget *parent)
     :QWidget(parent)
 {
+    process_widget_p = Moving_Process_Widget(QList<Process_Widget *>(), nullptr);
+
     background_Add_Action->addAction(my_clock_action);
     background_Add_Action->addAction(text_edit_action);
     background_Add_Action->addAction(plain_text_edit_action);
@@ -853,7 +855,8 @@ void Desktop_Main::contextMenuEvent(QContextMenuEvent *event)
             {"QPdf_Loader",       [](bool force){ return QPdf_Loader::instance()->loadLibrary(force); }},
             {"QSvg_Loader",       [](bool force){ return QSvg_Loader::instance()->loadLibrary(force); }},
             {"Rsvg_Loader",       [](bool force){ return Rsvg_Loader::instance()->loadLibrary(force); }},
-            {"X11_Loader",        [](bool force){ return X11_Loader::instance()->loadLibrary(force); }}
+            {"X11_Loader",        [](bool force){ return X11_Loader::instance()->loadLibrary(force); }},
+            {"Wayland_Loader",    [](bool force){ return Wayland_Loader::instance()->loadLibrary(force); }}
         };
 
         QList<LoaderResult> results;
@@ -2149,6 +2152,8 @@ void Desktop_Main::createNextBatch()
 }
 void Desktop_Main::save(QString path, bool from_button)
 {
+    Trans_Sender::save_from_button = from_button;
+
     SecureSettings settings(path);
     settings.setIniCodec("UTF-8");
     settings.clear();

@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <mutex>
+#include <stddef.h>
 
 #include "interfaces/loader/pulse_loader_interface.h"
 

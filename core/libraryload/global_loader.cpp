@@ -3,6 +3,30 @@
 #include <QLibrary>
 
 
+#ifdef USE_PLATFORM_WIN32
+QString Global_Loader::defaultPath_Qt5Network             = "Qt5Network.dll";
+QString Global_Loader::defaultPath_Qt5Pdf                 = "Qt5Pdf.dll";
+QString Global_Loader::defaultPath_Qt5Svg                 = "Qt5Svg.dll";
+QString Global_Loader::defaultPath_KF5WindowSystem        = "KF5WindowSystem.dll";
+QString Global_Loader::defaultPath_libpulse               = "libpulse-0.dll";
+QString Global_Loader::defaultPath_libpulse_simple        = "libpulse-simple-0.dll";
+QString Global_Loader::defaultPath_libasound              = "libasound-2.dll";
+QString Global_Loader::defaultPath_libcairo               = "libcairo-2.dll";
+QString Global_Loader::defaultPath_libarchive             = "archive-13.dll";
+QString Global_Loader::defaultPath_librsvg                = "librsvg-2-2.dll";
+QString Global_Loader::defaultPath_libglib                = "libglib-2.0-0.dll";
+QString Global_Loader::defaultPath_dbus1                  = "libdbus-1-3.dll";
+QString Global_Loader::defaultPath_X11                    = "libX11-6.dll";
+QString Global_Loader::defaultPath_Xext                   = "libXext-6.dll";
+QString Global_Loader::defaultPath_Poppler                = "poppler-cpp.dll";
+QString Global_Loader::defaultPath_libavformat            = "avformat-60.dll";
+QString Global_Loader::defaultPath_libavcodec             = "avcodec-60.dll";
+QString Global_Loader::defaultPath_libavutil              = "avutil-58.dll";
+QString Global_Loader::defaultPath_libswscale             = "swscale-7.dll";
+QString Global_Loader::defaultPath_libswresample          = "swresample-4.dll";
+QString Global_Loader::defaultPath_libavfilter            = "avfilter-9.dll";
+QString Global_Loader::defaultPath_wayland_client         = "libwayland-client-0.dll";
+#else
 QString Global_Loader::defaultPath_Qt5Network             = "libQt5Network.so.5";
 QString Global_Loader::defaultPath_Qt5Pdf                 = "libQt5Pdf.so.5";
 QString Global_Loader::defaultPath_Qt5Svg                 = "libQt5Svg.so.5";
@@ -24,6 +48,14 @@ QString Global_Loader::defaultPath_libavutil              = "libavutil.so";
 QString Global_Loader::defaultPath_libswscale             = "libswscale.so";
 QString Global_Loader::defaultPath_libswresample          = "libswresample.so";
 QString Global_Loader::defaultPath_libavfilter            = "libavfilter.so";
+QString Global_Loader::defaultPath_wayland_client         = "libwayland-client.so.0";
+#endif
+// [patch:fix_arch]
+// 默认值按 ABI 分支,依据 layout_32.txt / layout_64.txt / layout_arm.txt 实测:
+//   LP64  (x86_64 / aarch64 / riscv64): 与实测一致
+//   ILP32 (i386 / arm32)              : 用 32 位实测值;QtPdf 两项因无官方 32 位包,
+//                                        是死代码,沿用 LP64 保守值
+#if defined(__LP64__) || defined(_LP64) || defined(_WIN64)
 size_t  Global_Loader::size_QNetworkAccessManager         = 16;
 size_t  Global_Loader::size_QNetworkRequest               = 8;
 size_t  Global_Loader::size_QPdfDocument                  = 24;
@@ -31,6 +63,15 @@ size_t  Global_Loader::size_QPdfPageNavigation            = 16;
 size_t  Global_Loader::size_QSvgRenderer                  = 16;
 size_t  Global_Loader::size_poppler_image                 = 8;
 size_t  Global_Loader::size_poppler_page_renderer         = 8;
+#else
+size_t  Global_Loader::size_QNetworkAccessManager         = 8;
+size_t  Global_Loader::size_QNetworkRequest               = 4;
+size_t  Global_Loader::size_QPdfDocument                  = 24;   // 保守,32 位下大概率用不到
+size_t  Global_Loader::size_QPdfPageNavigation            = 16;   // 保守,同上
+size_t  Global_Loader::size_QSvgRenderer                  = 8;
+size_t  Global_Loader::size_poppler_image                 = 4;
+size_t  Global_Loader::size_poppler_page_renderer         = 4;
+#endif
 
 
 std::atomic<Global_Loader *> Global_Loader::m_instance{nullptr};

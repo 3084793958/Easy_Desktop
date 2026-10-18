@@ -371,6 +371,7 @@ void Basic_PlainTextEdit::load_mark_rules(const QString &path)
         QMessageBox::warning(this, tr("加载失败"), error);
         return;
     }
+    m_current_mark_rule_path = path;
     QMessageBox::information(this, tr("加载成功"),
         tr("已加载 %1 标记规则 (版本 %2)")
         .arg(m_mark_rule_highlighter->language_name(), m_mark_rule_highlighter->rule_version()));
@@ -382,6 +383,7 @@ void Basic_PlainTextEdit::clear_mark_rules()
         return;
     }
     m_mark_rule_highlighter->clear_rules();
+    m_current_mark_rule_path.clear();
 }
 void Basic_PlainTextEdit::mouseMoveEvent(QMouseEvent *event)
 {
@@ -1104,6 +1106,7 @@ void Basic_PlainTextEdit::H_save(QSettings *settings, QString Token, bool no_tex
 
     if (doc_bg_color.rgba() != QColor(255, 255, 255, 0).rgba()) settings->setValue(Token + "doc_bg_color", doc_bg_color.rgba());
     if (doc_radius != 5) settings->setValue(Token + "doc_radius", doc_radius);
+    if (!m_current_mark_rule_path.isEmpty()) settings->setValue(Token + "mark_rule_path", m_current_mark_rule_path);
 }
 void Basic_PlainTextEdit::H_load(QSettings *settings, QString Token, bool no_text)
 {
@@ -1185,6 +1188,16 @@ void Basic_PlainTextEdit::H_load(QSettings *settings, QString Token, bool no_tex
 
     doc_bg_color = QColor::fromRgba(settings->value(Token + "doc_bg_color", QColor(255, 255, 255, 0).rgba()).toUInt());
     doc_radius   = settings->value(Token + "doc_radius", 5).toInt();
+
+    m_current_mark_rule_path = settings->value(Token + "mark_rule_path", "").toString();
+    if (!m_current_mark_rule_path.isEmpty() && m_mark_rule_highlighter != nullptr)
+    {
+        QString mark_rule_error;
+        if (!m_mark_rule_highlighter->load_from_file(m_current_mark_rule_path, &mark_rule_error))
+        {
+            m_current_mark_rule_path.clear();
+        }
+    }
 
     update_stylesheet();
     updateStatusBar();

@@ -344,12 +344,27 @@ int QDbus_Loader::loadLibrary(bool force)
         force
     );
 
-    if (ret != 0)
+    if (ret < 0)
     {
         return ret;
     }
 
-    //dbus有点特殊,部分能用与完全不能用应该归为一致(这里操作复杂,要求函数指针必须有效,不可能一个一个判断(跑一半不能跑是很尴尬的))
+    // [patch:harden_loaders]
+    // 关键函数指针缺失时直接失败,避免后续空指针
+    if (!m_error_init || !m_error_free || !m_error_is_set
+        || !m_bus_get || !m_conn_set_exit
+        || !m_conn_get_fd || !m_conn_read_write || !m_conn_pop_message
+        || !m_conn_get_is_connected || !m_conn_unref
+        || !m_conn_send || !m_conn_send_with_reply
+        || !m_msg_unref || !m_msg_new_signal || !m_msg_new_method_call
+        || !m_msg_iter_init || !m_msg_iter_get_arg_type || !m_msg_iter_get_basic
+        || !m_msg_iter_next || !m_msg_iter_recurse
+        || !m_msg_iter_init_append || !m_msg_iter_append_basic
+        || !m_msg_iter_open_container || !m_msg_iter_close_container
+        || !m_bus_add_match || !m_bus_remove_match)
+    {
+        return -1;
+    }
 
     DBusError error;
     m_error_init(&error);

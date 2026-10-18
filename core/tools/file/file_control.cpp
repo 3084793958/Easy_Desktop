@@ -1,14 +1,9 @@
 #include "file_control.h"
 
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE
-#endif
-#include <unistd.h>
-#include <fcntl.h>
-#include <errno.h>
-
 #include "file_messagebox.h"
 #include "createsymbollinks_messagebox.h"
+
+#include "core/tools/my_linux_libs.h"
 
 #include <QFileInfo>
 #include <QDir>
@@ -160,20 +155,10 @@ bool File_Control::CopyWithCopyFileRange(const QString &srcPath, const QString &
     int srcFd = srcFile.handle();
     int dstFd = dstFile.handle();
     qint64 total = srcFile.size();
-    qint64 copied = 0;
-    while (copied < total)
+    qint64 copied = My_Linux_Libs::copyFileRange(srcFd, dstFd, total);
+    if (copied < 0)
     {
-        size_t chunkSize = static_cast<size_t>(qMin<qint64>(64 * 1024 * 1024, total - copied));
-        ssize_t ret = copy_file_range(srcFd, nullptr, dstFd, nullptr, chunkSize, 0);
-        if (ret < 0)
-        {
-            return false;
-        }
-        if (ret == 0)
-        {
-            break;
-        }
-        copied += ret;
+        return false;
     }
     dstFile.resize(total);
     return true;
@@ -303,13 +288,23 @@ void File_Control::Copy_File(const QString &srcPath, QString dstPath, const bool
 }
 QString File_Control::FilenameForBash(QString filename)
 {
+#ifdef USE_PLATFORM_WIN32
+    if (!filename.contains('"'))
+    {
+        return QString("\"%1\"").arg(filename);
+    }
+    QString escaped = filename;
+    escaped.replace("\"", "\\\"");
+    return QString("\"%1\"").arg(escaped);
+#else
     if (!filename.contains('\''))
     {
         return QString("'%1'").arg(filename);
     }
     QString escaped = filename;
-    escaped.replace("'", "'\\''");   // 将 ' 替换为 '\''
+    escaped.replace("'", "'\\''");
     return QString("'%1'").arg(escaped);
+#endif
 }
 bool File_Control::CreateSymbolicLink(const QString &targetPath, const QString &linkPath, int *autoConflictStrategy)
 {
@@ -371,17 +366,18 @@ bool File_Control::CreateSymbolicLink(const QString &targetPath, const QString &
         }
     }
 
-    if (::symlink(targetPath.toUtf8().constData(), finalLinkPath.toUtf8().constData()) == -1)
+    int symlink_err = 0;
+    if (!My_Linux_Libs::createSymbolicLink(targetPath, finalLinkPath, &symlink_err))
     {
-        int err = errno;
         QString errMsg;
-        if (err == EACCES || err == EPERM)
+        My_Linux_Libs::SysErrorKind kind = My_Linux_Libs::classifyError(symlink_err);
+        if (kind == My_Linux_Libs::SysErrorKind::PermissionDenied)
         {
             errMsg = QObject::tr("权限不足,无法创建链接");
         }
         else
         {
-            errMsg = QObject::tr("创建链接失败:%1").arg(strerror(err));
+            errMsg = QObject::tr("创建链接失败:%1").arg(My_Linux_Libs::errnoString(symlink_err));
         }
         QMessageBox::critical(nullptr, QObject::tr("错误"), errMsg);
         return false;

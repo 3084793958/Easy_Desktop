@@ -20,7 +20,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.#
 
 
-DEFINES += USE_DTK #使用DTK #dde-dock插件V2.0.0需要DTK支持,该项需要开启
+#DEFINES += USE_DTK #使用DTK #dde-dock插件V2.0.0需要DTK支持,该项需要开启
+
+#32 位系统官方无 DTK 包, 如需在 32 位开启请自行编译 DTK
 
 #QtPdf已经由动态加载类管理了
 #QChart已被由QPaintEvent驱动的虚构类替代
@@ -35,8 +37,86 @@ CONFIG += c++11
 
 QT -= qml quick qml_debug
 
+#/usr/lib/i386-linux-gnu/qt5/bin/qmake -spec linux-g++-32 ../Easy_Desktop.pro EASY_DESKTOP_32BIT=1
+equals(EASY_DESKTOP_32BIT, 1) {
+    message("Easy_Desktop: 32-bit target (QT_ARCH=$$QT_ARCH)")
+    DEFINES += _FILE_OFFSET_BITS=64
+    DEFINES += _LARGEFILE_SOURCE
+    DEFINES += _LARGEFILE64_SOURCE
+    exists(/usr/include/i386-linux-gnu) {
+        INCLUDEPATH += /usr/include/i386-linux-gnu
+    }
+    exists(/usr/include/arm-linux-gnueabihf) {
+        INCLUDEPATH += /usr/include/arm-linux-gnueabihf
+    }
+
+    # 按 QT_ARCH 选择 EASY_DESKTOP_QT_ARCH 的取值
+    contains(QT_ARCH, arm) {
+        DEFINES += EASY_DESKTOP_QT_ARCH=\\\"armhf\\\"
+    } else {
+        DEFINES += EASY_DESKTOP_QT_ARCH=\\\"i386\\\"
+    }
+} else {
+    message("Easy_Desktop: 64-bit target")
+    DEFINES += EASY_DESKTOP_QT_ARCH=\\\"$$QT_ARCH\\\"
+}
+
 TARGET = Easy_Desktop
 TEMPLATE = app
+
+
+# ============================================================
+# 平台宏
+#
+#   Linux 默认: USE_PLATFORM=x11      —— 与现有产物一致
+#   Linux 可选: USE_PLATFORM=wayland
+#   Windows:    win32 分支自动启用（MinGW）
+#
+#   注意: 所有 loader（x11/wayland）均无条件编译进二进制,
+#         运行时通过 isLoaded() 判定是否可用, 不可用则自动降级。
+# ============================================================
+
+win32 {
+    QT += network
+    contains(QMAKE_HOST.compiler, msvc) {
+        error("Easy_Desktop on Windows requires MinGW (Itanium ABI). MSVC unsupported.")
+    }
+    DEFINES += USE_PLATFORM_WIN32
+
+    # 启用 Windows Vista+ API (PdhAddEnglishCounterW, GetIfTable2,
+    # CreateSymbolicLinkW 等都要求 _WIN32_WINNT >= 0x0600)
+    # 0x0601 = Windows 7, 兼容性最好
+    DEFINES += _WIN32_WINNT=0x0601
+    DEFINES += WINVER=0x0601
+    DEFINES += NTDDI_VERSION=0x06010000
+
+    LIBS += -luser32 -lshell32 -lole32 -luuid -ladvapi32 -lpsapi -lmmdevapi -lpdh -liphlpapi -lwinmm -lksuser -luuid
+
+    SOURCES += core/tools/my_win_libs.cpp \
+               core/tools/pulse/wasapi_backend.cpp \
+               core/tools/pulse/wasapi_player.cpp
+    HEADERS += core/tools/my_win_libs.h \
+               core/tools/pulse/wasapi_backend.h \
+               core/tools/pulse/wasapi_player.h
+}
+
+unix:!macx {
+    isEmpty(USE_PLATFORM) {
+        USE_PLATFORM = x11
+    }
+    equals(USE_PLATFORM, x11) {
+        DEFINES += USE_PLATFORM_X11
+    }
+    equals(USE_PLATFORM, wayland) {
+        DEFINES += USE_PLATFORM_WAYLAND
+        QT += gui-private
+        SOURCES += core/tools/my_wayland_libs.cpp
+        HEADERS += core/tools/my_wayland_libs.h
+    }
+    !equals(USE_PLATFORM, x11):!equals(USE_PLATFORM, wayland) {
+        error("Unknown USE_PLATFORM: $$USE_PLATFORM (valid: x11, wayland)")
+    }
+}
 
 
 SOURCES += \
@@ -89,6 +169,7 @@ SOURCES += \
     core/libraryload/qsvg_loader.cpp \
     core/libraryload/rsvg_loader.cpp \
     core/libraryload/x11_loader.cpp \
+    core/libraryload/wayland_loader.cpp \
     core/module/annotation/annotation_manager.cpp \
     core/module/annotation/annotation_overlay.cpp \
     core/module/annotation/annotationtool_manager.cpp \
@@ -245,6 +326,10 @@ HEADERS += \
     core/libraryload/qsvg_loader.h \
     core/libraryload/rsvg_loader.h \
     core/libraryload/x11_loader.h \
+    core/libraryload/wayland_loader.h \
+    interfaces/loader/wayland_loader_interface.h \
+    core/libraryload/compile_header/wayland_internal_types.h \
+    core/libraryload/compile_header/wlr_layer_shell_abi.h \
     core/module/annotation/annotation_manager.h \
     core/module/annotation/annotation_overlay.h \
     core/module/annotation/annotationtool_manager.h \
@@ -392,12 +477,20 @@ TRANSLATIONS += translations/Literary_Chinese.ts
 TRANSLATIONS += translations/Qute_Language.ts
 
 
+# ============================================================
+# Release 优化
+# ============================================================
 CONFIG(release, debug|release) {
-    CONFIG += ltcg lto
-    CONFIG += gc-binaries
-
     QMAKE_CXXFLAGS_RELEASE -= -O2
     QMAKE_CXXFLAGS_RELEASE += -Os
-
     QMAKE_LFLAGS_RELEASE += -s
+
+    !equals(EASY_DESKTOP_32BIT, 1) {
+        # LTO 在 MinGW GCC 5.5 + 静态 Qt 下不稳定 (undefined reference .lto_priv)
+        # Linux / 新工具链保留，Windows 交叉编译跳过
+        !win32 {
+            CONFIG += ltcg lto
+        }
+        CONFIG += gc-binaries
+    }
 }

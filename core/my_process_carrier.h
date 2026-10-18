@@ -1,5 +1,8 @@
 #ifndef MY_PROCESS_CARRIER_H
 #define MY_PROCESS_CARRIER_H
+
+class Process_Widget;
+
 #include "basic_widget.h"
 #include "file_widget.h"
 #include "core/select/select_container.h"

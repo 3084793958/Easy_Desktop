@@ -59,7 +59,11 @@ int Poppler_Loader::loadLibrary(bool force)
         Global_Loader::defaultPath_Poppler,
         "libpoppler-cpp.so.0",
         "libpoppler-cpp.so",
-        "poppler-cpp"
+        "poppler-cpp",
+#ifdef USE_PLATFORM_WIN32
+        "poppler-cpp.dll",
+#endif
+        
     };
 
     int ret = loader->loadLibrary(

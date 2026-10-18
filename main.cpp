@@ -21,6 +21,7 @@
 /*************************************************************************/
 
 #include "core/easy_desktop_version.h"
+#include "core/tools/my_linux_libs.h"
 #include "all_control.h"
 #include "core/tools/trans/trans_sender.h"
 #include "core/globalmenu/raw_globalmenu_manager.h"
@@ -28,10 +29,14 @@
 #include "core/tools/style/styleupdate_sender.h"
 #include "core/libraryload/qdbus_loader.h"
 
-#include <stdio.h>
-#include <unistd.h>
-
 #include <QApplication>
+
+#ifdef USE_PLATFORM_WIN32
+#  include <QLocalSocket>
+#  include <QJsonDocument>
+#  include <QJsonObject>
+#  include <QJsonArray>
+#endif
 
 #ifdef USE_DTK
 #include <DApplication>
@@ -39,6 +44,8 @@
 
 int main(int argc, char* argv[])
 {
+    My_Linux_Libs::installCrashHandler();
+
     QString load_path = QDir::homePath() + "/.local/lib/easy_desktop/config.ini";
     QString translation_path = ":/base/qtbase_zh_CN.qm";
     int workspace = 0;
@@ -142,6 +149,10 @@ int main(int argc, char* argv[])
             else if (name == "libavfilter")
             {
                 Global_Loader::defaultPath_libavfilter = path;
+            }
+            else if (name == "wayland-client")
+            {
+                Global_Loader::defaultPath_wayland_client = path;
             }
         }
         else if ((strcmp(argv[i], "-class_size") == 0 || strcmp(argv[i], "-CS") == 0) && i + 2 < argc)
@@ -258,8 +269,8 @@ int main(int argc, char* argv[])
             std::cout << "                                             建议使用绝对路径，避免使用通配符或相对路径。" << std::endl;
             std::cout << "  -class_size, -CS <类名称> <大小值>           设置类大小 (类名称见下方列表)" << std::endl;
             std::cout << "  -icon_theme, -I_T <路径>                    设置 icon 主题加载路径" << std::endl;
-            std::cout << "                                             ★ 多个路径用英文冒号':'分隔, 不要用空格" << std::endl;
-            std::cout << "                                             ★ 传空字符串""可恢复默认" << std::endl;
+            std::cout << "                                             多个路径用'|'分隔, 不要用空格" << std::endl;
+            std::cout << "                                             传空字符串""可恢复默认" << std::endl;
             std::cout << "  -send_dbus, -S_D <dbus_id> <方法> [参数]    发送 DBus 消息" << std::endl << std::endl;
 
             std::cout << "---------------------------------------------------------" << std::endl << std::endl;
@@ -270,6 +281,7 @@ int main(int argc, char* argv[])
             std::cout << "  libpulse, libpulse-simple, libasound" << std::endl;
             std::cout << "  libcairo, libarchive, librsvg, libglib, dbus-1" << std::endl;
             std::cout << "  X11, Xext, Poppler" << std::endl;
+            std::cout << "  wayland-client" << std::endl;
             std::cout << "  libavformat, libavcodec, libavutil" << std::endl;
             std::cout << "  libswscale, libswresample, libavfilter" << std::endl << std::endl;
 
@@ -289,8 +301,8 @@ int main(int argc, char* argv[])
             std::cout << "                                             建议使用绝对路径，避免使用通配符或相对路径。" << std::endl;
             std::cout << "  class_size, CS <类名称> <大小值>          设置类大小 (类名称见上方列表)" << std::endl;
             std::cout << "  icon_theme, I_T <路径>                设置 icon 主题加载路径" << std::endl;
-            std::cout << "                                      ★ 多个路径用'|'分隔, 不要用空格" << std::endl;
-            std::cout << "                                      ★ 传空字符串""可恢复默认" << std::endl;
+            std::cout << "                                      多个路径用'|'分隔, 不要用空格" << std::endl;
+            std::cout << "                                      传空字符串""可恢复默认" << std::endl;
             std::cout << "  config, C <路径>                     设置配置文件路径 (不自动加载)" << std::endl;
             std::cout << "  translation, T <路径>                设置翻译文件路径(自动加载)" << std::endl;
             std::cout << "                                      使用'|'分隔不同的翻译文件" << std::endl;
@@ -362,11 +374,31 @@ int main(int argc, char* argv[])
             {
                 args << arg;
             }
-
+#ifdef USE_PLATFORM_WIN32
+            QLocalSocket sock;
+            sock.connectToServer("Easy_Desktop_IPC");
+            if (sock.waitForConnected(500))
+            {
+                QJsonObject obj;
+                obj["dbus_id"] = dbus_id;
+                obj["method"] = method;
+                QJsonArray arr;
+                for (const QString &a : argument)
+                {
+                    arr.append(a);
+                }
+                obj["args"] = arr;
+                QByteArray data = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+                sock.write(data);
+                sock.waitForBytesWritten(500);
+                sock.disconnectFromServer();
+            }
+#else
             QDbus_Loader::instance()->emitSignal("/my/Easy_Desktop",
                                                  "my.Easy_Desktop",
                                                  "Easy_Desktop",
                                                  args);
+#endif
             app.exit();
             return 0;
         }

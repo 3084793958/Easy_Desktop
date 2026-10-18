@@ -227,87 +227,97 @@ Plugin_Root::Plugin_Root(QWidget *parent)
 
     connect(loader_seek_sender, &P_Sender::sig_Send_Data, this, [this](QVariant var)
     {
-        if (var.canConvert<QString>())
+        if (!var.canConvert<QString>())
         {
-            QString loader_name = var.toString();
-
-            if (loader_name == "Alsa_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Alsa_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Archive_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Archive_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Cairo_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Cairo_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Ffmpeg_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Ffmpeg_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Glib_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Glib_Loader::instance());
-                return;
-            }
-            else if (loader_name == "KF5_Loader")
-            {
-                loader_recive_sender->Send_Ptr(KF5_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Multimedia_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Multimedia_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Poppler_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Poppler_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Pulse_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Pulse_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Dbus_Loader")
-            {
-                loader_recive_sender->Send_Ptr(QDbus_Loader::instance());
-                return;
-            }
-            else if (loader_name == "QNetwork_Loader")
-            {
-                loader_recive_sender->Send_Ptr(QNetwork_Loader::instance());
-                return;
-            }
-            else if (loader_name == "QPdf_Loader")
-            {
-                loader_recive_sender->Send_Ptr(QPdf_Loader::instance());
-                return;
-            }
-            else if (loader_name == "QSvg_Loader")
-            {
-                loader_recive_sender->Send_Ptr(QSvg_Loader::instance());
-                return;
-            }
-            else if (loader_name == "Rsvg_Loader")
-            {
-                loader_recive_sender->Send_Ptr(Rsvg_Loader::instance());
-                return;
-            }
-            else if (loader_name == "X11_Loader")
-            {
-                loader_recive_sender->Send_Ptr(X11_Loader::instance());
-                return;
-            }
+            loader_recive_sender->Send_Ptr(nullptr);
+            return;
         }
-
+        QString loader_name = var.toString();
+        if (loader_name == "Alsa_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Alsa_Loader_Interface *>(Alsa_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Archive_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Archive_Loader_Interface *>(Archive_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Cairo_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Cairo_Loader_Interface *>(Cairo_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Ffmpeg_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Ffmpeg_Loader_Interface *>(Ffmpeg_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Glib_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Glib_Loader_Interface *>(Glib_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "KF5_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<KF5_Loader_Interface *>(KF5_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Multimedia_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Multimedia_Loader_Interface *>(Multimedia_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Poppler_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Poppler_Loader_Interface *>(Poppler_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Pulse_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Pulse_Loader_Interface *>(Pulse_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Dbus_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<QDbus_Loader_Interface *>(QDbus_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "QNetwork_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<QNetwork_Loader_Interface *>(QNetwork_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "QPdf_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<QPdf_Loader_Interface *>(QPdf_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "QSvg_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<QSvg_Loader_Interface *>(QSvg_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Rsvg_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Rsvg_Loader_Interface *>(Rsvg_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "X11_Loader")
+        {
+            if (!My_X11_Libs::isAvailable())
+            {
+                loader_recive_sender->Send_Ptr(nullptr);
+                return;
+            }
+            loader_recive_sender->Send_Ptr(static_cast<X11_Loader_Interface *>(X11_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Wayland_Loader")
+        {
+            loader_recive_sender->Send_Ptr(static_cast<Wayland_Loader_Interface *>(Wayland_Loader::instance()));
+            return;
+        }
         loader_recive_sender->Send_Ptr(nullptr);
     });
 }
@@ -425,9 +435,9 @@ void Plugin_Root::update_plugin(PluginsItemInterface * const itemInter, const QS
         itemInter->positionChanged(intToPosition(plugin_position));
     }
 }
-#ifdef USE_DTK
 void Plugin_Root::update_plugin(PluginsItemInterface_V_2_0_0 * const itemInter, const QString &itemKey)
 {
+#ifdef USE_DTK
     auto m_item_widget = itemInter->itemWidget(itemKey);
     if (m_item_widget != item_widget)
     {
@@ -481,8 +491,11 @@ void Plugin_Root::update_plugin(PluginsItemInterface_V_2_0_0 * const itemInter, 
     {
         itemInter->positionChanged(intToPosition(plugin_position));
     }
-}
+#else
+    (void) itemInter;
+    (void) itemKey;
 #endif
+}
 PluginsItemInterface *Plugin_Root::get_interface()
 {
     if (will_fully_remove) return nullptr;
@@ -521,9 +534,9 @@ bool Plugin_Root::isV_2_0_0_Plugin()
 #endif
     return jump;
 }
-#ifdef USE_DTK
 PluginsItemInterface_V_2_0_0 *Plugin_Root::get_interface_V_2_0_0()
 {
+#ifdef USE_DTK
     if (will_fully_remove) return nullptr;
     QObject *pluginInstance = plugin_loader->instance();
     if (pluginInstance)
@@ -531,9 +544,9 @@ PluginsItemInterface_V_2_0_0 *Plugin_Root::get_interface_V_2_0_0()
         PluginsItemInterface_V_2_0_0 *plugin_interface = qobject_cast<PluginsItemInterface_V_2_0_0 *>(pluginInstance);
         if (plugin_interface) return plugin_interface;
     }
+#endif
     return nullptr;
 }
-#endif
 bool Plugin_Root::is_Ext_plugin()
 {
     QJsonObject root_obj = plugin_loader->metaData();
@@ -865,7 +878,8 @@ void Plugin_Root::load_plugin(QString filepath)
                                                         "QPdf_Loader",
                                                         "QSvg_Loader",
                                                         "Rsvg_Loader",
-                                                        "X11_Loader"}, loader_seek_sender, loader_recive_sender);
+                                                        "X11_Loader",
+                                                        "Wayland_Loader"}, loader_seek_sender, loader_recive_sender);
                         plugin_interface->easy_desktop_version(Easy_Desktop_Version::easy_desktop_version(), Easy_Desktop_Version::AKA_name());
                     }
                 }
@@ -927,7 +941,8 @@ void Plugin_Root::load_plugin(QString filepath)
                                                         "QPdf_Loader",
                                                         "QSvg_Loader",
                                                         "Rsvg_Loader",
-                                                        "X11_Loader"}, loader_seek_sender, loader_recive_sender);
+                                                        "X11_Loader",
+                                                        "Wayland_Loader"}, loader_seek_sender, loader_recive_sender);
                         plugin_interface_V_2_0_0->easy_desktop_version(Easy_Desktop_Version::easy_desktop_version(), Easy_Desktop_Version::AKA_name());
                     }
                 }
@@ -1041,7 +1056,7 @@ void Plugin_Root::save(QSettings *settings)
         {
             if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
             {
-                plugin_interface->call_plugin_save();
+                if (Trans_Sender::save_from_button) plugin_interface->call_plugin_save();
             }
         }
 #endif
@@ -1053,7 +1068,7 @@ void Plugin_Root::save(QSettings *settings)
         {
             if (plugin_interface->Plugin_Version >= P_Version{0, 0, 3})
             {
-                plugin_interface->call_plugin_save();
+                if (Trans_Sender::save_from_button) plugin_interface->call_plugin_save();
             }
         }
     }
@@ -1413,9 +1428,9 @@ void Plugin_Widget::plugin_set_size(PluginsItemInterface *const itemInter)
     }
     this->resize(res + QSize(2 * distance_width, 2 * distance_height));
 }
-#ifdef USE_DTK
 void Plugin_Widget::plugin_set_size(PluginsItemInterface_V_2_0_0 * const itemInter)
 {
+#ifdef USE_DTK
     if (!save_ptr) return;
     QSize res = QSize();
     if (root->is_Ext_plugin())
@@ -1444,8 +1459,10 @@ void Plugin_Widget::plugin_set_size(PluginsItemInterface_V_2_0_0 * const itemInt
         res = save_ptr->size();
     }
     this->resize(res + QSize(2 * distance_width, 2 * distance_height));
-}
+#else
+    (void) itemInter;
 #endif
+}
 void Plugin_Widget::plugin_carrier_update(PluginsItemInterface * const itemInter)
 {
     if (!save_ptr) return;
@@ -1533,9 +1550,9 @@ void Plugin_Widget::plugin_carrier_update(PluginsItemInterface * const itemInter
         }
     }
 }
-#ifdef USE_DTK
 void Plugin_Widget::plugin_carrier_update(PluginsItemInterface_V_2_0_0 * const itemInter)
 {
+#ifdef USE_DTK
     if (!save_ptr) return;
     if (!itemInter) return;
     if (root->is_Ext_plugin())
@@ -1620,8 +1637,10 @@ void Plugin_Widget::plugin_carrier_update(PluginsItemInterface_V_2_0_0 * const i
             }
         }
     }
-}
+#else
+    (void) itemInter;
 #endif
+}
 void Plugin_Widget::plugin_carrier_sending_data(PluginsItemInterface * const itemInter)
 {
     if (!save_ptr) return;
@@ -1642,9 +1661,9 @@ void Plugin_Widget::plugin_carrier_sending_data(PluginsItemInterface * const ite
         }
     }
 }
-#ifdef USE_DTK
 void Plugin_Widget::plugin_carrier_sending_data(PluginsItemInterface_V_2_0_0 * const itemInter)
 {
+#ifdef USE_DTK
     if (!save_ptr) return;
     if (!itemInter) return;
     if (root->is_Ext_plugin())
@@ -1662,8 +1681,10 @@ void Plugin_Widget::plugin_carrier_sending_data(PluginsItemInterface_V_2_0_0 * c
             }
         }
     }
-}
+#else
+    (void) itemInter;
 #endif
+}
 void Plugin_Widget::call_to_show()
 {
     if (this->plugin_carrier_type == CarrierType::Plugin_Item)

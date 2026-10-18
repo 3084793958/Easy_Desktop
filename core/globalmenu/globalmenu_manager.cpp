@@ -1,6 +1,6 @@
 #include "globalmenu_manager.h"
 #include "core/dialog/dock_bar_appearance_dialog.h"
-#include "core/libraryload/x11_loader.h"
+#include "core/tools/my_x11_libs.h"
 
 #include <QTimer>
 
@@ -37,7 +37,7 @@ GlobalMenu_Manager::GlobalMenu_Manager(QWidget *attach_widget, QWidget *parent_w
         {
             return;
         }
-        if (!X11_Loader::instance()->isWindowValid(m_targetWindow))
+        if (!My_X11_Libs::isWindowValid(m_targetWindow))
         {
             m_targetWindow = 0;
             clearAll();

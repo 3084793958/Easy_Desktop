@@ -168,6 +168,7 @@ Experimental_Settings::Experimental_Settings(QWidget *parent)
             defaultPath_libswscale      ,
             defaultPath_libswresample   ,
             defaultPath_libavfilter     ,
+            defaultPath_wayland_client  ,
             size_QNetworkAccessManager  ,
             size_QNetworkRequest        ,
             size_QPdfDocument           ,
@@ -197,6 +198,7 @@ Experimental_Settings::Experimental_Settings(QWidget *parent)
                     QString m_defaultPath_libswscale      ,
                     QString m_defaultPath_libswresample   ,
                     QString m_defaultPath_libavfilter     ,
+                    QString m_defaultPath_wayland_client  ,
                     size_t  m_size_QNetworkAccessManager  ,
                     size_t  m_size_QNetworkRequest        ,
                     size_t  m_size_QPdfDocument           ,
@@ -227,6 +229,7 @@ Experimental_Settings::Experimental_Settings(QWidget *parent)
                 defaultPath_libswscale      = m_defaultPath_libswscale      ;
                 defaultPath_libswresample   = m_defaultPath_libswresample   ;
                 defaultPath_libavfilter     = m_defaultPath_libavfilter     ;
+                defaultPath_wayland_client  = m_defaultPath_wayland_client  ;
                 size_QNetworkAccessManager  = m_size_QNetworkAccessManager  ;
                 size_QNetworkRequest        = m_size_QNetworkRequest        ;
                 size_QPdfDocument           = m_size_QPdfDocument           ;
@@ -412,6 +415,7 @@ void Experimental_Settings::update_data()
     defaultPath_libswscale       = Global_Loader::defaultPath_libswscale      ;
     defaultPath_libswresample    = Global_Loader::defaultPath_libswresample   ;
     defaultPath_libavfilter      = Global_Loader::defaultPath_libavfilter     ;
+    defaultPath_wayland_client   = Global_Loader::defaultPath_wayland_client  ;
     size_QNetworkAccessManager   = Global_Loader::size_QNetworkAccessManager  ;
     size_QNetworkRequest         = Global_Loader::size_QNetworkRequest        ;
     size_QPdfDocument            = Global_Loader::size_QPdfDocument           ;
@@ -444,6 +448,7 @@ void Experimental_Settings::update_data()
                     defaultPath_libswscale       ,
                     defaultPath_libswresample    ,
                     defaultPath_libavfilter      ,
+                    defaultPath_wayland_client   ,
                     size_QNetworkAccessManager   ,
                     size_QNetworkRequest         ,
                     size_QPdfDocument            ,
@@ -545,6 +550,7 @@ void Experimental_Settings::send_data()
     Global_Loader::defaultPath_libswscale       = defaultPath_libswscale      ;
     Global_Loader::defaultPath_libswresample    = defaultPath_libswresample   ;
     Global_Loader::defaultPath_libavfilter      = defaultPath_libavfilter     ;
+    Global_Loader::defaultPath_wayland_client   = defaultPath_wayland_client  ;
     Global_Loader::size_QNetworkAccessManager   = size_QNetworkAccessManager  ;
     Global_Loader::size_QNetworkRequest         = size_QNetworkRequest        ;
     Global_Loader::size_QPdfDocument            = size_QPdfDocument           ;

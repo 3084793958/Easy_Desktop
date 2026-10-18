@@ -3,6 +3,9 @@
 
 #include <functional>
 
+//armhf默认不携带pid
+#include <sys/types.h>
+
 using Window = unsigned long;
 
 struct _XRectangle;
@@ -13,13 +16,24 @@ class QPixmap;
 class QRect;
 class QString;
 class QSize;
+class QByteArray;
 
 struct My_X11_Libs
 {
 public:
     static Window WinId;
 
+    /// X11 是否真正可用(库已加载且非 XWayland)
+    static bool isAvailable();
+
     static void X11_Raise();
+
+    // ---- 窗口属性/状态(转发到 X11_Loader) ----
+    static bool isWindowValid(Window window);
+    static bool getWindowPropertyRaw(Window window, const QString &propertyName,
+                                     unsigned long reqType, QByteArray &data,
+                                     unsigned long *actualType = nullptr,
+                                     int *actualFormat = nullptr);
 
     static QString get_window_class(Window window);
     static pid_t get_window_pid(Window window);

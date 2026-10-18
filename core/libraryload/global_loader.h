@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <mutex>
+#include <stddef.h>
 
 #include "interfaces/loader/global_loader_interface.h"
 
@@ -67,6 +68,7 @@ public:
     static QString defaultPath_libswscale;
     static QString defaultPath_libswresample;
     static QString defaultPath_libavfilter;
+    static QString defaultPath_wayland_client;
 
     //静态变量(类大小)
     static size_t size_QNetworkAccessManager;

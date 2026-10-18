@@ -9,6 +9,8 @@
 
 #include "core/libraryload/loader_include.hpp"
 
+#include "core/tools/my_x11_libs.h"
+
 Carrier_Geometry_Plugin_Root::Carrier_Geometry_Plugin_Root(Carrier_Geometry_Host *host, QObject *parent)
     : QObject(parent)
     , m_host(host)
@@ -25,77 +27,87 @@ Carrier_Geometry_Plugin_Root::Carrier_Geometry_Plugin_Root(Carrier_Geometry_Host
         QString loader_name = var.toString();
         if (loader_name == "Alsa_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(Alsa_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<Alsa_Loader_Interface *>(Alsa_Loader::instance()));
             return;
         }
         else if (loader_name == "Archive_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(Archive_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<Archive_Loader_Interface *>(Archive_Loader::instance()));
             return;
         }
         else if (loader_name == "Cairo_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(Cairo_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<Cairo_Loader_Interface *>(Cairo_Loader::instance()));
             return;
         }
         else if (loader_name == "Ffmpeg_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(Ffmpeg_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<Ffmpeg_Loader_Interface *>(Ffmpeg_Loader::instance()));
             return;
         }
         else if (loader_name == "Glib_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(Glib_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<Glib_Loader_Interface *>(Glib_Loader::instance()));
             return;
         }
         else if (loader_name == "KF5_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(KF5_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<KF5_Loader_Interface *>(KF5_Loader::instance()));
             return;
         }
         else if (loader_name == "Multimedia_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(Multimedia_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<Multimedia_Loader_Interface *>(Multimedia_Loader::instance()));
             return;
         }
         else if (loader_name == "Poppler_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(Poppler_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<Poppler_Loader_Interface *>(Poppler_Loader::instance()));
             return;
         }
         else if (loader_name == "Pulse_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(Pulse_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<Pulse_Loader_Interface *>(Pulse_Loader::instance()));
             return;
         }
         else if (loader_name == "Dbus_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(QDbus_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<QDbus_Loader_Interface *>(QDbus_Loader::instance()));
             return;
         }
         else if (loader_name == "QNetwork_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(QNetwork_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<QNetwork_Loader_Interface *>(QNetwork_Loader::instance()));
             return;
         }
         else if (loader_name == "QPdf_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(QPdf_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<QPdf_Loader_Interface *>(QPdf_Loader::instance()));
             return;
         }
         else if (loader_name == "QSvg_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(QSvg_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<QSvg_Loader_Interface *>(QSvg_Loader::instance()));
             return;
         }
         else if (loader_name == "Rsvg_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(Rsvg_Loader::instance());
+            m_loader_recive_sender->Send_Ptr(static_cast<Rsvg_Loader_Interface *>(Rsvg_Loader::instance()));
             return;
         }
         else if (loader_name == "X11_Loader")
         {
-            m_loader_recive_sender->Send_Ptr(X11_Loader::instance());
+            if (!My_X11_Libs::isAvailable())
+            {
+                m_loader_recive_sender->Send_Ptr(nullptr);
+                return;
+            }
+            m_loader_recive_sender->Send_Ptr(static_cast<X11_Loader_Interface *>(X11_Loader::instance()));
+            return;
+        }
+        else if (loader_name == "Wayland_Loader")
+        {
+            m_loader_recive_sender->Send_Ptr(static_cast<Wayland_Loader_Interface *>(Wayland_Loader::instance()));
             return;
         }
         m_loader_recive_sender->Send_Ptr(nullptr);
@@ -199,7 +211,8 @@ bool Carrier_Geometry_Plugin_Root::load_plugin(const QString &filepath)
              "QPdf_Loader",
              "QSvg_Loader",
              "Rsvg_Loader",
-             "X11_Loader"},
+             "X11_Loader",
+             "Wayland_Loader"},
             m_loader_seek_sender,
             m_loader_recive_sender);
 

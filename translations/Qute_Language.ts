@@ -167,7 +167,7 @@
 <context>
     <name>Annotation_Manager</name>
     <message>
-        <location filename="../core/module/annotation/annotation_manager.cpp" line="1335"/>
+        <location filename="../core/module/annotation/annotation_manager.cpp" line="1340"/>
         <source>图像未加载</source>
         <translation>呜...图图还没加载呢！(｡•́︿•̀｡)</translation>
     </message>
@@ -410,75 +410,75 @@
         <translation>呜...加载失败了啦，超时信号！ (｡•́︿•̀｡)</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="374"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="375"/>
         <source>加载成功</source>
         <translation>加载成功啦！鲸鲸真聪明~ (≧∇≦)ﾉ</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="375"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="376"/>
         <source>已加载 %1 标记规则 (版本 %2)</source>
         <translation>已加载 %1 标记规则 (版本 %2)~ (≧∇≦)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="834"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="836"/>
         <source>设置跳转</source>
         <translation>主人，设一下跳转吧~ ( • ̀ω•́ )✧♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="834"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="836"/>
         <source>跳转到行</source>
         <translation>跳转到行~ (｡•́︿•̀｡)♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="834"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="836"/>
         <source>行号 (1~%1):</source>
         <translation>行号 (1~%1):~ (๑•̀ㅁ•́๑)✧♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="859"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="861"/>
         <location filename="../core/plain_my_lineedit.h" line="110"/>
         <source>导出文件</source>
         <translation>导出文件~ (￣▽￣)~*♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="861"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="863"/>
         <source>文本文件 (*.txt);;所有文件 (*.*)</source>
         <translation>文本文件 (*.txt);;所有文件 (*.*)~ (*/ω＼*)♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="871"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="873"/>
         <source>导出失败</source>
         <translation>呜...导出失败了啦，超时信号！(๑•̀ㅂ•́)و♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="871"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="873"/>
         <source>无法写入文件,请检查权限或路径</source>
         <translation>无法写入文件,请检查权限或的路径呀~ (๑•́ω•̀๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="877"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="879"/>
         <source>导出成功</source>
         <translation>导出成功啦！鲸鲸真聪明~ (｡&gt;ㅅ&lt;｡)♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="877"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="879"/>
         <source>文件已成功导出</source>
         <translation>文件已成功导出~ (๑¯ω¯๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="918"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="920"/>
         <location filename="../core/plain_my_lineedit.h" line="101"/>
         <source>设置字体颜色</source>
         <translation>主人，设一下字体颜色吧~ (￣ω￣;)♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="929"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="931"/>
         <location filename="../core/plain_my_lineedit.h" line="113"/>
         <source>加载标记规则</source>
         <translation>鲸鲸去加载标记规则啦~ (๑•̀ω•́)ノ♡</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="929"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="931"/>
         <source>规则文件 (*.json *.ini *.conf *.cfg);;JSON (*.json);;INI (*.ini);;所有文件 (*.*)</source>
         <translation>规则文件 (*.json *.ini *.conf *.cfg);;JSON (*.json);;INI (*.ini);;所有文件 (*.*)~ (๑•̀ㅂ•́)و✧☆</translation>
     </message>
@@ -621,165 +621,165 @@
         <translation>呜...加载失败了啦，超时信号！ (｡•́︿•̀｡)</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="425"/>
+        <location filename="../core/my_lineedit.cpp" line="426"/>
         <source>加载成功</source>
         <translation>加载成功啦！鲸鲸真聪明~ (≧∇≦)ﾉ</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="426"/>
+        <location filename="../core/my_lineedit.cpp" line="427"/>
         <source>已加载 %1 标记规则 (版本 %2)</source>
         <translation>已加载 %1 标记规则 (版本 %2)~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1220"/>
+        <location filename="../core/my_lineedit.cpp" line="1222"/>
         <source>获取图像</source>
         <translation>鲸鲸去取图图啦~ (⁄ ⁄•⁄ω⁄•⁄ ⁄)</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1220"/>
+        <location filename="../core/my_lineedit.cpp" line="1222"/>
         <source>图像文件</source>
         <translation>图像文件~ (｡&gt;ㅅ&lt;｡)</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1220"/>
+        <location filename="../core/my_lineedit.cpp" line="1222"/>
         <source>所有文件</source>
         <translation>所有文件~ (๑¯ω¯๑)</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1243"/>
-        <location filename="../core/my_lineedit.cpp" line="1289"/>
-        <location filename="../core/my_lineedit.cpp" line="1322"/>
-        <location filename="../core/my_lineedit.cpp" line="1356"/>
-        <location filename="../core/my_lineedit.cpp" line="1390"/>
+        <location filename="../core/my_lineedit.cpp" line="1245"/>
+        <location filename="../core/my_lineedit.cpp" line="1291"/>
+        <location filename="../core/my_lineedit.cpp" line="1324"/>
+        <location filename="../core/my_lineedit.cpp" line="1358"/>
+        <location filename="../core/my_lineedit.cpp" line="1392"/>
         <source>获取数值</source>
         <translation>鲸鲸去取数值啦~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1243"/>
-        <location filename="../core/my_lineedit.cpp" line="1322"/>
+        <location filename="../core/my_lineedit.cpp" line="1245"/>
+        <location filename="../core/my_lineedit.cpp" line="1324"/>
         <source>行数</source>
         <translation>行数~ (๑•̀ω•́)ノ</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1243"/>
-        <location filename="../core/my_lineedit.cpp" line="1322"/>
+        <location filename="../core/my_lineedit.cpp" line="1245"/>
+        <location filename="../core/my_lineedit.cpp" line="1324"/>
         <source>列数</source>
         <translation>列数~ (๑•́ ₃ •̀๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1243"/>
+        <location filename="../core/my_lineedit.cpp" line="1245"/>
         <source>新建单元格</source>
         <translation>主人，新造一个单元格好不好？(｡･ω･｡)ﾉ♡☆</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1289"/>
+        <location filename="../core/my_lineedit.cpp" line="1291"/>
         <source>宽度</source>
         <translation>宽度~ (⁄ ⁄•⁄ω⁄•⁄ ⁄)♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1289"/>
+        <location filename="../core/my_lineedit.cpp" line="1291"/>
         <source>高度</source>
         <translation>高度~ (๑´ㅂ`๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1289"/>
+        <location filename="../core/my_lineedit.cpp" line="1291"/>
         <source>设置图像大小</source>
         <translation>主人，设一下图像大小吧~ (≧∇≦)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1322"/>
+        <location filename="../core/my_lineedit.cpp" line="1324"/>
         <source>设置单元格</source>
         <translation>主人，设一下单元格吧~ ( • ̀ω•́ )✧♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1356"/>
+        <location filename="../core/my_lineedit.cpp" line="1358"/>
         <source>向下合并[行数]</source>
         <translation>向下合并[行数]~ (｡•́︿•̀｡)♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1356"/>
+        <location filename="../core/my_lineedit.cpp" line="1358"/>
         <source>向右合并[列数]</source>
         <translation>向右合并[列数]~ (๑•̀ㅁ•́๑)✧♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1390"/>
+        <location filename="../core/my_lineedit.cpp" line="1392"/>
         <source>拆分[行数]维度
 得到单元格所占行数</source>
         <translation>拆分[行数]维度
 得到单元格所占行数~ (￣▽￣)~*♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1390"/>
+        <location filename="../core/my_lineedit.cpp" line="1392"/>
         <source>拆分为[列数]维度
 得到单元格所占行数</source>
         <translation>拆分为[列数]维度
 得到单元格所占行数~ (*/ω＼*)♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1390"/>
+        <location filename="../core/my_lineedit.cpp" line="1392"/>
         <source>设置单元格拆分</source>
         <translation>主人，设一下单元格拆分吧~ (๑•̀ㅂ•́)و♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1425"/>
+        <location filename="../core/my_lineedit.cpp" line="1427"/>
         <location filename="../core/my_lineedit.h" line="135"/>
         <source>加载标记规则</source>
         <translation>鲸鲸去加载标记规则啦~ (๑•́ω•̀๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1425"/>
+        <location filename="../core/my_lineedit.cpp" line="1427"/>
         <source>规则文件 (*.json *.ini *.conf *.cfg);;JSON (*.json);;INI (*.ini);;所有文件 (*.*)</source>
         <translation>规则文件 (*.json *.ini *.conf *.cfg);;JSON (*.json);;INI (*.ini);;所有文件 (*.*)~ (｡&gt;ㅅ&lt;｡)♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1734"/>
-        <location filename="../core/my_lineedit.cpp" line="1793"/>
+        <location filename="../core/my_lineedit.cpp" line="1736"/>
+        <location filename="../core/my_lineedit.cpp" line="1795"/>
         <source>获取颜色</source>
         <translation>鲸鲸去取颜色啦~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="2033"/>
+        <location filename="../core/my_lineedit.cpp" line="2035"/>
         <source>跳转到行</source>
         <translation>跳转到行~ (๑¯ω¯๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="2033"/>
+        <location filename="../core/my_lineedit.cpp" line="2035"/>
         <source>行号 (1~%1):</source>
         <translation>行号 (1~%1):~ (￣ω￣;)♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="2033"/>
+        <location filename="../core/my_lineedit.cpp" line="2035"/>
         <source>设置跳转</source>
         <translation>主人，设一下跳转吧~ (๑•̀ω•́)ノ♡</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="2070"/>
+        <location filename="../core/my_lineedit.cpp" line="2072"/>
         <location filename="../core/my_lineedit.h" line="132"/>
         <source>导出文件</source>
         <translation>导出文件~ (๑•̀ㅂ•́)و✧☆</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="2072"/>
+        <location filename="../core/my_lineedit.cpp" line="2074"/>
         <source>文本文件 (*.txt);;Markdown 文件 (*.md);;HTML 文件 (*.html *.htm);;所有文件 (*.*)</source>
         <translation>文本文件 (*.txt);;Markdown 文件 (*.md);;HTML 文件 (*.html *.htm);;所有文件 (*.*)~ (⁄ ⁄•⁄ω⁄•⁄ ⁄)☆</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="2082"/>
+        <location filename="../core/my_lineedit.cpp" line="2084"/>
         <source>导出失败</source>
         <translation>呜...导出失败了啦，超时信号！(๑´ㅂ`๑)☆</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="2082"/>
+        <location filename="../core/my_lineedit.cpp" line="2084"/>
         <source>无法写入文件，请检查权限或路径。</source>
         <translation>无法写入文件，请检查权限或路径。~ (≧∇≦)ﾉ☆</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="2101"/>
+        <location filename="../core/my_lineedit.cpp" line="2103"/>
         <source>导出成功</source>
         <translation>导出成功啦！鲸鲸真聪明~ (๑•́ ₃ •̀๑)☆</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="2101"/>
+        <location filename="../core/my_lineedit.cpp" line="2103"/>
         <source>文件已成功导出。</source>
         <translation>文件已成功导出。~ ( • ̀ω•́ )✧☆</translation>
     </message>
@@ -899,7 +899,7 @@
         <translation>强制应用基态格式~ (*/ω＼*)</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="1356"/>
+        <location filename="../core/my_lineedit.cpp" line="1358"/>
         <location filename="../core/my_lineedit.h" line="98"/>
         <source>合并单元格</source>
         <translation>合并单元格~ (๑•̀ㅂ•́)و</translation>
@@ -1039,88 +1039,88 @@
     <name>Basic_Widget</name>
     <message>
         <location filename="../core/basic_widget.cpp" line="82"/>
-        <location filename="../core/basic_widget.cpp" line="1008"/>
+        <location filename="../core/basic_widget.cpp" line="1021"/>
         <source>确认信息</source>
         <translation>确认一下信息~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
         <location filename="../core/basic_widget.cpp" line="82"/>
-        <location filename="../core/basic_widget.cpp" line="1008"/>
+        <location filename="../core/basic_widget.cpp" line="1021"/>
         <source>是否批量关闭窗口</source>
         <translation>是否批量关闭窗口~ ( • ̀ω•́ )✧☆</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="678"/>
+        <location filename="../core/basic_widget.cpp" line="690"/>
         <source>批量操作</source>
         <translation>批量操作~ (｡•́︿•̀｡)☆</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="679"/>
+        <location filename="../core/basic_widget.cpp" line="691"/>
         <source>是否对其它选中的窗口执行 [%1] ?</source>
         <translation>是否对其它选中的窗口执行 [%1] ?~ (๑•̀ㅁ•́๑)✧☆</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="906"/>
-        <location filename="../core/basic_widget.cpp" line="922"/>
-        <location filename="../core/basic_widget.cpp" line="970"/>
-        <location filename="../core/basic_widget.cpp" line="987"/>
+        <location filename="../core/basic_widget.cpp" line="918"/>
+        <location filename="../core/basic_widget.cpp" line="934"/>
+        <location filename="../core/basic_widget.cpp" line="982"/>
+        <location filename="../core/basic_widget.cpp" line="999"/>
         <source>获取数值</source>
         <translation>鲸鲸去取数值啦~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="906"/>
+        <location filename="../core/basic_widget.cpp" line="918"/>
         <source>获取移动到桌数:
 (人类索引,非计算机索引)</source>
         <translation>鲸鲸去取移动到桌数:
 (人类索引,非计算机索引)啦~ (￣▽￣)~*☆</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="906"/>
+        <location filename="../core/basic_widget.cpp" line="918"/>
         <source>移动到桌数:</source>
         <translation>移动到桌数:~ (*/ω＼*)☆</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="922"/>
+        <location filename="../core/basic_widget.cpp" line="934"/>
         <source>圆角大小:</source>
         <translation>圆角大小:~ (๑•̀ㅂ•́)و☆</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="922"/>
+        <location filename="../core/basic_widget.cpp" line="934"/>
         <source>获取圆角大小</source>
         <translation>鲸鲸去取圆角大小啦~ (｡&gt;ㅅ&lt;｡)</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="942"/>
+        <location filename="../core/basic_widget.cpp" line="954"/>
         <source>获取颜色</source>
         <translation>鲸鲸去取颜色啦~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="970"/>
+        <location filename="../core/basic_widget.cpp" line="982"/>
         <source>X坐标:</source>
         <translation>X坐标:~ (๑•́ω•̀๑)☆</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="970"/>
+        <location filename="../core/basic_widget.cpp" line="982"/>
         <source>Y坐标:</source>
         <translation>Y坐标:~ (￣ω￣;)☆</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="970"/>
+        <location filename="../core/basic_widget.cpp" line="982"/>
         <source>获取坐标</source>
         <translation>鲸鲸去取坐标啦~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="987"/>
+        <location filename="../core/basic_widget.cpp" line="999"/>
         <source>宽度width:</source>
         <translation>宽度width:~ (๑•̀ㅂ•́)و✧♡</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="987"/>
+        <location filename="../core/basic_widget.cpp" line="999"/>
         <source>高度height:</source>
         <translation>高度height:~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/basic_widget.cpp" line="987"/>
+        <location filename="../core/basic_widget.cpp" line="999"/>
         <source>获取大小</source>
         <translation>鲸鲸去取大小啦~ (๑•́ ₃ •̀๑)</translation>
     </message>
@@ -1212,12 +1212,12 @@
 <context>
     <name>Carrier_Geometry_Plugin_Root</name>
     <message>
-        <location filename="../core/carrier_geometry/carrier_geometry_plugin_root.cpp" line="151"/>
+        <location filename="../core/carrier_geometry/carrier_geometry_plugin_root.cpp" line="163"/>
         <source>是否加载</source>
         <translation>主人，要加载吗？(｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/carrier_geometry/carrier_geometry_plugin_root.cpp" line="152"/>
+        <location filename="../core/carrier_geometry/carrier_geometry_plugin_root.cpp" line="164"/>
         <source>该插件元数据不匹配,是否继续加载?</source>
         <translation>该插件元数据不匹配,是否继续加载?~ (｡･ω･｡)ﾉ♡☆</translation>
     </message>
@@ -1268,28 +1268,28 @@
 <context>
     <name>Desktop_Background</name>
     <message>
-        <location filename="../desktop_background.cpp" line="341"/>
+        <location filename="../desktop_background.cpp" line="343"/>
         <source>插件导入失败:</source>
         <translation>插件导入失败:~ (*/ω＼*)♡</translation>
     </message>
     <message>
-        <location filename="../desktop_background.cpp" line="341"/>
+        <location filename="../desktop_background.cpp" line="343"/>
         <source>错误</source>
         <translation>呜哇！出错了，主人对不起... (｡&gt;ㅅ&lt;｡)</translation>
     </message>
     <message>
-        <location filename="../desktop_background.cpp" line="347"/>
+        <location filename="../desktop_background.cpp" line="349"/>
         <source>是否加载</source>
         <translation>主人，要加载吗？(｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../desktop_background.cpp" line="347"/>
+        <location filename="../desktop_background.cpp" line="349"/>
         <source>该插件元数据不匹配,是否继续加载?</source>
         <translation>该插件元数据不匹配,是否继续加载?~ (｡&gt;ㅅ&lt;｡)♡</translation>
     </message>
     <message>
-        <location filename="../desktop_background.cpp" line="926"/>
-        <location filename="../desktop_background.cpp" line="943"/>
+        <location filename="../desktop_background.cpp" line="936"/>
+        <location filename="../desktop_background.cpp" line="953"/>
         <source>无意义</source>
         <translation>无意义~ (๑¯ω¯๑)♡</translation>
     </message>
@@ -1449,12 +1449,12 @@
         <translation>插件(*.so);;所有文件(*.*)~ (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../desktop_main.cpp" line="2429"/>
+        <location filename="../desktop_main.cpp" line="2430"/>
         <source>确认配置文件</source>
         <translation>确认配置文卷~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../desktop_main.cpp" line="2429"/>
+        <location filename="../desktop_main.cpp" line="2430"/>
         <source>当前为root环境,请确认配置文件安全.
 是否读取配置文件:</source>
         <translation>当前为root环境,请确认配置文件安全.
@@ -1960,7 +1960,7 @@
     <name>Experimental_Settings</name>
     <message>
         <location filename="../experimental_settings.cpp" line="19"/>
-        <location filename="../experimental_settings.cpp" line="332"/>
+        <location filename="../experimental_settings.cpp" line="335"/>
         <source>实验设置</source>
         <translation>实验设置~ (￣▽￣)~*☆</translation>
     </message>
@@ -1980,13 +1980,13 @@
         <translation>所有文件~ (๑•́ω•̀๑)☆</translation>
     </message>
     <message>
-        <location filename="../experimental_settings.cpp" line="301"/>
+        <location filename="../experimental_settings.cpp" line="304"/>
         <location filename="../experimental_settings.h" line="20"/>
         <source>设置翻译</source>
         <translation>设置翻译~ (￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../experimental_settings.cpp" line="302"/>
+        <location filename="../experimental_settings.cpp" line="305"/>
         <source>设置翻译文件
 使用 换行符 分隔不同的翻译文件
 &apos;:/base/qtbase_zh_CN.qm&apos;为基础QT中文翻译</source>
@@ -1995,13 +1995,13 @@
 &amp;apos;:/base/qtbase_zh_CN.qm&amp;apos;为基础QT中文翻译吧~ (๑¯ω¯๑)☆</translation>
     </message>
     <message>
-        <location filename="../experimental_settings.cpp" line="319"/>
+        <location filename="../experimental_settings.cpp" line="322"/>
         <location filename="../experimental_settings.h" line="61"/>
         <source>Icon主题</source>
         <translation>Icon主题~ (￣ω￣;)☆</translation>
     </message>
     <message>
-        <location filename="../experimental_settings.cpp" line="320"/>
+        <location filename="../experimental_settings.cpp" line="323"/>
         <source>Icon主题
 使用 换行符 分隔不同的Icon主题路径
 留空则恢复默认</source>
@@ -2905,166 +2905,166 @@
 <context>
     <name>GraphicsViewer</name>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="309"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="348"/>
         <source>无意义</source>
         <translation>无意义~ (๑•́ ₃ •̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1082"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1121"/>
         <source>选择颜色</source>
         <translation>选颜色啦~ (⁄ ⁄•⁄ω⁄•⁄ ⁄)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1093"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1132"/>
         <source>设置大小</source>
         <translation>主人，大小也要设吗？哼，才不胖！(๑•́ ₃ •̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1093"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1132"/>
         <source>设置笔刷大小</source>
         <translation>主人，设一下笔刷大小吧~ (｡•́︿•̀｡)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1093"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1132"/>
         <source>笔刷大小(像素):</source>
         <translation>笔刷大小(像素):~ (￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1131"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1170"/>
         <source>选择注释背景色</source>
         <translation>选一下注释背景色吧~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1152"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1191"/>
         <source>设置注释框大小</source>
         <translation>注释框大小设一下~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1152"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1191"/>
         <source>宽度</source>
         <translation>宽度~ (๑¯ω¯๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1152"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1191"/>
         <source>高度</source>
         <translation>高度~ (๑•́ ₃ •̀๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1168"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1207"/>
         <source>设置长度</source>
         <translation>主人，设一下长度吧~ (๑´ㅂ`๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1168"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1207"/>
         <source>设置最小路径长度</source>
         <translation>主人，设一下最小路径长度吧~ (｡•́︿•̀｡)♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1168"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1207"/>
         <source>最小路径长度(像素):</source>
         <translation>最小路径长度(像素):~ (๑•̀ㅁ•́๑)✧♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1190"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1525"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1229"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1564"/>
         <source>获取文字</source>
         <translation>鲸鲸去取文字啦~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1190"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1525"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1229"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1564"/>
         <source>输入文字</source>
         <translation>主人，输入文字吧~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1215"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1254"/>
         <source>清除所有标注</source>
         <translation>所有标注都清掉！(๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1216"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1255"/>
         <source>确定要清除所有标注吗？(更改不会自动保存，请手动保存)</source>
         <translation>确定要清除所有标注吗？(更改不会自动保存，请手动保存)~ (￣▽￣)~*♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1228"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1235"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1239"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1276"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1280"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1267"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1274"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1278"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1315"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1319"/>
         <source>加载标注</source>
         <translation>鲸鲸去加载标注啦~ (*/ω＼*)♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1228"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1246"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1267"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1285"/>
         <source>没有打开任何 PDF 文件</source>
         <translation>没有打开任何 PDF 文件~ (๑•̀ㅂ•́)و♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1235"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1276"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1274"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1315"/>
         <source>标注加载成功</source>
         <translation>标注加载成功啦！鲸鲸真聪明~ (￣▽￣)~*☆</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1239"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1278"/>
         <source>加载标注失败或文件不存在</source>
         <translation>鲸鲸去加载标注失败或文件不存在啦~ (≧∇≦)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1246"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1253"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1257"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1299"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1303"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1285"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1292"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1296"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1338"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1342"/>
         <source>保存标注</source>
         <translation>鲸鲸去保存标注啦~ ( • ̀ω•́ )✧♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1253"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1299"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1292"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1338"/>
         <source>标注保存成功</source>
         <translation>标注保存成功啦！鲸鲸真聪明~ (｡•́︿•̀｡)♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1257"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1296"/>
         <source>标注保存失败,请检查文件权限</source>
         <translation>标注保存失败,请检查文件权限~ (๑•̀ㅁ•́๑)✧♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1264"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1303"/>
         <source>加载标注文件</source>
         <translation>鲸鲸去加载标注文件啦~ (￣▽￣)~*♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1266"/>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1289"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1305"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1328"/>
         <source>标注文件 (*.annotations.json);;所有文件 (*.*)</source>
         <translation>标注文件 (*.annotations.json);;所有文件 (*.*)~ (*/ω＼*)♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1280"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1319"/>
         <source>标注加载失败或文件格式不正确</source>
         <translation>标注加载失败或文件格式不正确~ (๑•̀ㅂ•́)و♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1287"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1326"/>
         <source>保存标注文件</source>
         <translation>鲸鲸去保存标注文件啦~ (๑•́ω•̀๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1303"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1342"/>
         <source>标注保存失败，请检查文件权限</source>
         <translation>标注保存失败，请检查文件权限~ (｡&gt;ㅅ&lt;｡)♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1382"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1421"/>
         <source>图像加载</source>
         <translation>图像加载~ (๑¯ω¯๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1382"/>
+        <location filename="../core/module/previewfile/graphics_viewer/graphicsviewer.cpp" line="1421"/>
         <source>图像加载失败</source>
         <translation>呜...图像加载失败了啦，超时信号！(￣ω￣;)♡</translation>
     </message>
@@ -3102,58 +3102,58 @@
 <context>
     <name>Info_Widget</name>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2349"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2359"/>
         <source>名称:%1</source>
         <translation>名称:%1~ (๑•́ ₃ •̀๑)☆</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2396"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2406"/>
         <source>文件夹</source>
         <translation>文卷夹夹~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2388"/>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2483"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2398"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2493"/>
         <source>大小:%1</source>
         <translation>大小:%1~ (｡•́︿•̀｡)☆</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2371"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2381"/>
         <source>大小:文件夹</source>
         <translation>大小:文件夹~ (๑•̀ㅁ•́๑)✧☆</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2391"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2401"/>
         <source>修改时间:%1</source>
         <translation>修改时间:%1~ (￣▽￣)~*☆</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2400"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2410"/>
         <source>符号链接</source>
         <translation>符链呀~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2407"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2417"/>
         <source>文件</source>
         <translation>文卷饭饭？ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2411"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2421"/>
         <source>%1 文件</source>
         <translation>%1 文件~ (๑•́ω•̀๑)☆</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2416"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2426"/>
         <source>未知</source>
         <translation>不知道啦~ (๑•́ ₃ •̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2418"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2428"/>
         <source>类型:%1</source>
         <translation>类型:%1~ (๑¯ω¯๑)☆</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2473"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2483"/>
         <source>大小:%1(计算中)</source>
         <translation>大小:%1(计算中)~ (￣ω￣;)☆</translation>
     </message>
@@ -3161,32 +3161,32 @@
 <context>
     <name>LibraryLoad_Dialog</name>
     <message>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="57"/>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="114"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="58"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="115"/>
         <source>动态库加载设置</source>
         <translation>动态库加载设置~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="60"/>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="117"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="61"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="118"/>
         <source>库路径(以@开头意味着加载到该库即停止,不尝试后面的Easy_Desktop提供的默认配置)</source>
         <translation>库路径(以@开头意味着加载到该库即停止,不尝试后面的Easy_Desktop提供的默认配置)~ (๑•̀ㅂ•́)و✧♡</translation>
     </message>
     <message>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="73"/>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="121"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="74"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="122"/>
         <source>类大小</source>
         <translation>类大小~ (⁄ ⁄•⁄ω⁄•⁄ ⁄)</translation>
     </message>
     <message>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="88"/>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="129"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="89"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="130"/>
         <source>确定</source>
         <translation>可！遵命主人！ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="89"/>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="133"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="90"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="134"/>
         <source>取消</source>
         <translation>罢啦罢啦~ (￣▽￣)~*</translation>
     </message>
@@ -3195,12 +3195,12 @@
         <translation type="vanished">库路径~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="242"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="245"/>
         <source>确认信息</source>
         <translation>确认一下信息~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/dialog/libraryload_dialog.cpp" line="243"/>
+        <location filename="../core/dialog/libraryload_dialog.cpp" line="246"/>
         <source>动态加载参数已更新,是否接收并设置到编辑框</source>
         <translation>动态加载参数已更新,是否接收并设置到编辑框~ (๑•́ ₃ •̀๑)</translation>
     </message>
@@ -3966,108 +3966,108 @@
 <context>
     <name>My_Program_Container</name>
     <message>
-        <location filename="../core/my_program_container.cpp" line="98"/>
+        <location filename="../core/my_program_container.cpp" line="117"/>
         <source>隐藏菜单栏</source>
         <translation>隐藏菜单栏~ (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="98"/>
+        <location filename="../core/my_program_container.cpp" line="117"/>
         <source>显示菜单栏</source>
         <translation>显示菜单栏~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="119"/>
+        <location filename="../core/my_program_container.cpp" line="139"/>
         <source>无法设置</source>
         <translation>呜...设置不了啦 (｡&gt;ㅅ&lt;｡)</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="119"/>
+        <location filename="../core/my_program_container.cpp" line="139"/>
         <source>(#`Д´)ﾉ不能自食其果!
 PID:</source>
         <translation>(#`Д´)ﾉ不能自食其果!
 PID:~ (๑¯ω¯๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="122"/>
+        <location filename="../core/my_program_container.cpp" line="142"/>
         <source>确认WinId</source>
         <translation>确认WinId~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="122"/>
+        <location filename="../core/my_program_container.cpp" line="142"/>
         <source>选取WinId:</source>
         <translation>选取WinId:~ (๑•̀ω•́)ノ♡</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="129"/>
+        <location filename="../core/my_program_container.cpp" line="149"/>
         <source>确认_NET_WM_WINDOW_TYPE</source>
         <translation>确认_NET_WM_WINDOW_TYPE一下~ (｡･ω･｡)ﾉ♡☆</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="129"/>
+        <location filename="../core/my_program_container.cpp" line="149"/>
         <source>&gt;_&lt;|||窗口类型:</source>
         <translation>&amp;gt;_&amp;lt;|||窗口类型:~ (｡•́︿•̀｡)☆</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="129"/>
+        <location filename="../core/my_program_container.cpp" line="149"/>
         <source>
 强行设置可能出错,是否设置</source>
         <translation>
 强行设置可能出错,是否设置~ (๑•̀ㅁ•́๑)✧☆</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="153"/>
-        <location filename="../core/my_program_container.cpp" line="163"/>
+        <location filename="../core/my_program_container.cpp" line="173"/>
+        <location filename="../core/my_program_container.cpp" line="183"/>
         <source>获取数值</source>
         <translation>鲸鲸去取数值啦~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="153"/>
+        <location filename="../core/my_program_container.cpp" line="173"/>
         <source>宽度间距:</source>
         <translation>宽度间距呀~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="153"/>
+        <location filename="../core/my_program_container.cpp" line="173"/>
         <source>高度间距:</source>
         <translation>高度间距呀~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="163"/>
+        <location filename="../core/my_program_container.cpp" line="183"/>
         <source>X偏移:</source>
         <translation>X偏移呀~ (￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="163"/>
+        <location filename="../core/my_program_container.cpp" line="183"/>
         <source>Y偏移:</source>
         <translation>Y偏移呀~ (๑•́ω•̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="210"/>
+        <location filename="../core/my_program_container.cpp" line="230"/>
         <location filename="../core/my_program_container.h" line="40"/>
         <source>数值设置遮罩</source>
         <translation>数值设置遮罩~ (๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="210"/>
+        <location filename="../core/my_program_container.cpp" line="230"/>
         <source>输入遮罩矩形</source>
         <translation>输入遮罩矩形~ (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="210"/>
+        <location filename="../core/my_program_container.cpp" line="230"/>
         <source>X:</source>
         <translation>X:</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="210"/>
+        <location filename="../core/my_program_container.cpp" line="230"/>
         <source>Y:</source>
         <translation>Y:</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="210"/>
+        <location filename="../core/my_program_container.cpp" line="230"/>
         <source>宽:</source>
         <translation>宽呀~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="210"/>
+        <location filename="../core/my_program_container.cpp" line="230"/>
         <source>高:</source>
         <translation>高呀~ (๑•̀ㅂ•́)و</translation>
     </message>
@@ -4117,13 +4117,13 @@ PID:~ (๑¯ω¯๑)♡</translation>
         <translation>显示/隐藏菜单栏~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="153"/>
+        <location filename="../core/my_program_container.cpp" line="173"/>
         <location filename="../core/my_program_container.h" line="36"/>
         <source>设置间距</source>
         <translation>设置间距~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/my_program_container.cpp" line="163"/>
+        <location filename="../core/my_program_container.cpp" line="183"/>
         <location filename="../core/my_program_container.h" line="37"/>
         <source>设置偏移</source>
         <translation>设置偏移~ (๑´ㅂ`๑)</translation>
@@ -4247,14 +4247,14 @@ PID:~ (๑¯ω¯๑)♡</translation>
 <context>
     <name>Plain_SearchBar</name>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="1323"/>
-        <location filename="../core/plain_my_lineedit.cpp" line="1367"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="1336"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="1380"/>
         <source>查找内容</source>
         <translation>查找内容~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/plain_my_lineedit.cpp" line="1330"/>
-        <location filename="../core/plain_my_lineedit.cpp" line="1368"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="1343"/>
+        <location filename="../core/plain_my_lineedit.cpp" line="1381"/>
         <source>替换内容</source>
         <translation>替换内容~ ( • ̀ω•́ )✧</translation>
     </message>
@@ -4307,53 +4307,53 @@ PID:~ (๑¯ω¯๑)♡</translation>
 <context>
     <name>Plugin_Item_Widget</name>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="2145"/>
+        <location filename="../core/plugin_widget.cpp" line="2171"/>
         <source>获取插件</source>
         <translation>鲸鲸去取插件啦~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="2145"/>
+        <location filename="../core/plugin_widget.cpp" line="2171"/>
         <source>插件</source>
         <translation>插件~ (￣▽￣)~*☆</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="2145"/>
+        <location filename="../core/plugin_widget.cpp" line="2171"/>
         <source>所有文件</source>
         <translation>所有文件~ (*/ω＼*)☆</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="2273"/>
-        <location filename="../core/plugin_widget.cpp" line="2283"/>
+        <location filename="../core/plugin_widget.cpp" line="2299"/>
+        <location filename="../core/plugin_widget.cpp" line="2309"/>
         <source>获取数值</source>
         <translation>鲸鲸去取数值啦~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="2273"/>
+        <location filename="../core/plugin_widget.cpp" line="2299"/>
         <source>宽度间距:</source>
         <translation>宽度间距呀~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="2273"/>
+        <location filename="../core/plugin_widget.cpp" line="2299"/>
         <source>高度间距:</source>
         <translation>高度间距呀~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="2273"/>
+        <location filename="../core/plugin_widget.cpp" line="2299"/>
         <source>设置间距</source>
         <translation>设置间距~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="2283"/>
+        <location filename="../core/plugin_widget.cpp" line="2309"/>
         <source>X偏移:</source>
         <translation>X偏移呀~ (￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="2283"/>
+        <location filename="../core/plugin_widget.cpp" line="2309"/>
         <source>Y偏移:</source>
         <translation>Y偏移呀~ (๑•́ω•̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="2283"/>
+        <location filename="../core/plugin_widget.cpp" line="2309"/>
         <source>设置偏移</source>
         <translation>设置偏移~ (๑´ㅂ`๑)</translation>
     </message>
@@ -4436,22 +4436,22 @@ PID:~ (๑¯ω¯๑)♡</translation>
 <context>
     <name>Plugin_Root</name>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="770"/>
+        <location filename="../core/plugin_widget.cpp" line="788"/>
         <source>插件导入失败:</source>
         <translation>插件导入失败:~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="770"/>
+        <location filename="../core/plugin_widget.cpp" line="788"/>
         <source>错误</source>
         <translation>呜哇！出错了，主人对不起... (｡&gt;ㅅ&lt;｡)</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="775"/>
+        <location filename="../core/plugin_widget.cpp" line="793"/>
         <source>是否加载</source>
         <translation>主人，要加载吗？(｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="775"/>
+        <location filename="../core/plugin_widget.cpp" line="793"/>
         <source>该插件元数据不匹配,是否继续加载?</source>
         <translation>该插件元数据不匹配,是否继续加载?~ ( • ̀ω•́ )✧</translation>
     </message>
@@ -4459,28 +4459,28 @@ PID:~ (๑¯ω¯๑)♡</translation>
 <context>
     <name>Plugin_Widget</name>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="1696"/>
-        <location filename="../core/plugin_widget.cpp" line="1706"/>
+        <location filename="../core/plugin_widget.cpp" line="1722"/>
+        <location filename="../core/plugin_widget.cpp" line="1732"/>
         <source>获取数值</source>
         <translation>鲸鲸去取数值啦~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="1696"/>
+        <location filename="../core/plugin_widget.cpp" line="1722"/>
         <source>宽度间距:</source>
         <translation>宽度间距呀~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="1696"/>
+        <location filename="../core/plugin_widget.cpp" line="1722"/>
         <source>高度间距:</source>
         <translation>高度间距呀~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="1706"/>
+        <location filename="../core/plugin_widget.cpp" line="1732"/>
         <source>X偏移:</source>
         <translation>X偏移呀~ (￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="1706"/>
+        <location filename="../core/plugin_widget.cpp" line="1732"/>
         <source>Y偏移:</source>
         <translation>Y偏移呀~ (๑•́ω•̀๑)</translation>
     </message>
@@ -4490,13 +4490,13 @@ PID:~ (๑¯ω¯๑)♡</translation>
         <translation>载体菜单~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="1696"/>
+        <location filename="../core/plugin_widget.cpp" line="1722"/>
         <location filename="../core/plugin_widget.h" line="157"/>
         <source>设置间距</source>
         <translation>设置间距~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/plugin_widget.cpp" line="1706"/>
+        <location filename="../core/plugin_widget.cpp" line="1732"/>
         <location filename="../core/plugin_widget.h" line="158"/>
         <source>设置偏移</source>
         <translation>设置偏移~ (๑´ㅂ`๑)</translation>
@@ -4634,119 +4634,119 @@ PID:~ (๑¯ω¯๑)♡</translation>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="278"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="477"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="171"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="172"/>
         <source>纯文本</source>
         <translation>纯文本~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="274"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="473"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="167"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="168"/>
         <source>HTML</source>
         <translation>HTML</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="252"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="485"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="175"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="176"/>
         <source>动态低质量</source>
         <translation>动态低质量~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="253"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="486"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="176"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="177"/>
         <source>静态高质量</source>
         <translation>静态高质量~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="259"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="488"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="181"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="182"/>
         <source>Rsvg后端</source>
         <translation>Rsvg后端~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="260"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="489"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="182"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="183"/>
         <source>QtSvg后端</source>
         <translation>QtSvg后端~ (๑•́ω•̀๑)</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="266"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="491"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="185"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="186"/>
         <source>QPdf后端</source>
         <translation>QPdf后端~ (｡•́︿•̀｡)☆</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="267"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="492"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="186"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="187"/>
         <source>Poppler后端</source>
         <translation>Poppler后端~ (๑•̀ㅁ•́๑)✧☆</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="273"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="472"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="166"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="167"/>
         <source>纯文本(可标注)</source>
         <translation>纯文本（可标注）~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="275"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="474"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="168"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="169"/>
         <source>Markdown</source>
         <translation>Markdown</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="276"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="475"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="169"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="170"/>
         <source>查看svg</source>
         <translation>查看svg~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="277"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="476"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="170"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="171"/>
         <source>十六进制(可标注)</source>
         <translation>十六进制（可标注）~ (￣▽￣)~*</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="279"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="478"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="172"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="173"/>
         <source>十六进制</source>
         <translation>十六进制~ (๑•́ω•̀๑)</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="291"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="480"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="197"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="198"/>
         <source>不显示波</source>
         <translation>不显示波~ (๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="292"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="481"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="198"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="199"/>
         <source>RMS图</source>
         <translation>RMS图~ (๑¯ω¯๑)☆</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="293"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="482"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="199"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="200"/>
         <source>dB图</source>
         <translation>dB图~ (￣ω￣;)☆</translation>
     </message>
     <message>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="294"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="483"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="200"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="201"/>
         <source>峰值图</source>
         <translation>峰值图~ (๑•̀ω•́)ノ☆</translation>
     </message>
@@ -4761,105 +4761,105 @@ PID:~ (๑¯ω¯๑)♡</translation>
         <translation>pdf后端加载失败,失败后端:~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1233"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1243"/>
         <source>无法加载 PDF 文件或文件为空</source>
         <translation>无法加载 PDF 文件或文件为空~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1744"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1754"/>
         <source>设置音频示波图绘制数据量限制</source>
         <translation>主人，设一下音频示波图绘制数据量限制吧~ (⁄ ⁄•⁄ω⁄•⁄ ⁄)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1744"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1754"/>
         <source>限制大小:(MiB)</source>
         <translation>限制大小:(MiB)~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2516"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2526"/>
         <source>错误</source>
         <translation>呜哇！出错了，主人对不起... (｡&gt;ㅅ&lt;｡)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2521"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2531"/>
         <source>是否加载</source>
         <translation>主人，要加载吗？(｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2521"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2531"/>
         <source>该插件元数据不匹配,是否继续加载?</source>
         <translation>该插件元数据不匹配,是否继续加载?~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1146"/>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1190"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1156"/>
         <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1200"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1210"/>
         <source>无法读取文件:%1</source>
         <translation>无法读取文件:%1~ (｡•́︿•̀｡)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1276"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1286"/>
         <source>无法加载图片:%1</source>
         <translation>无法加载图片:%1~ (๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1314"/>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1383"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1324"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1393"/>
         <source>无意义</source>
         <translation>无意义~ (￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1437"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1447"/>
         <source>无法加载SVG文件:%1</source>
         <translation>无法加载SVG文件:%1~ (*/ω＼*)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1454"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1464"/>
         <source>无法加载字体文件</source>
         <translation>无法加载字体文件~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1462"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1472"/>
         <source>字体文件未包含任何有效字体族</source>
         <translation>字体文件未包含任何有效字体族~ (๑•́ω•̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1470"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1480"/>
         <source>文件名: %1
 </source>
         <translation>文件名: %1
 ~ (｡&gt;ㅅ&lt;｡)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1471"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1481"/>
         <source>文件大小: %1
 </source>
         <translation>文件大小: %1
 ~ (๑¯ω¯๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1472"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1482"/>
         <source>字体族名称: %1
 </source>
         <translation>字体族名称: %1
 ~ (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1476"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1486"/>
         <source>其他族名: %1
 </source>
         <translation>其他族名: %1
 ~ (๑•̀ω•́)ノ</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1482"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1492"/>
         <source>可用样式: %1
 </source>
         <translation>可用样式: %1
 ~ (๑•́ ₃ •̀๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1484"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1494"/>
         <source>示例:
 void Info_Widget::updateFolderSize()
 {
@@ -4936,188 +4936,188 @@ void Info_Widget::updateFolderSize()
 }~ (๑•̀ㅂ•́)و✧♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1531"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1541"/>
         <source>加载中...</source>
         <translation>加载中... (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1744"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1754"/>
         <source>获取数值</source>
         <translation>鲸鲸去取数值啦~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1897"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1907"/>
         <source>获取插件</source>
         <translation>鲸鲸去取插件啦~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1897"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1907"/>
         <source>插件</source>
         <translation>插件~ (≧∇≦)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1897"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1907"/>
         <source>所有文件</source>
         <translation>所有文件~ ( • ̀ω•́ )✧♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1932"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1942"/>
         <source>移动插件</source>
         <translation>移动插件~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1932"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1942"/>
         <source>请选择要移动的插件:</source>
         <translation>请选择要移动的插件呀~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1932"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1942"/>
         <source>移动到索引(0始):</source>
         <translation>移动到索引（0始）呀~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1963"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="274"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1973"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="275"/>
         <source>移除插件</source>
         <translation>移除插件... (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1963"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="1973"/>
         <source>请选择要移除的插件:</source>
         <translation>请选择要移除的插件呀~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2012"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2022"/>
         <source>是否强制读取?</source>
         <translation>要强制读取吗？(￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2516"/>
+        <location filename="../core/module/previewfile/preview_file_widget.cpp" line="2526"/>
         <source>插件导入失败:</source>
         <translation>插件导入失败:~ (｡&gt;ㅅ&lt;｡)♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="162"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="163"/>
         <source>上一个</source>
         <translation>上一个~ (๑•́ω•̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="163"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="164"/>
         <source>下一个</source>
         <translation>下一个~ (๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="165"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="166"/>
         <source>文本查看方式</source>
         <translation>文本查看方式~ (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="174"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="175"/>
         <source>图像渲染方式</source>
         <translation>图像渲染方式~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="178"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="179"/>
         <source>渲染后端</source>
         <translation>渲染后端~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="180"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="181"/>
         <source>svg渲染后端</source>
         <translation>svg渲染后端~ (⁄ ⁄•⁄ω⁄•⁄ ⁄)☆</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="184"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="185"/>
         <source>pdf渲染后端</source>
         <translation>pdf渲染后端~ (๑´ㅂ`๑)☆</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="188"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="214"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="189"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="215"/>
         <source>上一页</source>
         <translation>上一页~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="189"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="215"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="190"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="216"/>
         <source>下一页</source>
         <translation>下一页~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="190"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="191"/>
         <source>重置大小</source>
         <translation>重置大小~ (￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="191"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="192"/>
         <source>音视频自动播放</source>
         <translation>音视频自动播放~ (๑•́ω•̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="192"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="221"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="193"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="222"/>
         <source>强制文本读取</source>
         <translation>强制文本读取~ (๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="193"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="216"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="194"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="217"/>
         <source>播放</source>
         <translation>播放~ (≧∇≦)ﾉ</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="194"/>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="217"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="195"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="218"/>
         <source>暂停</source>
         <translation>暂停一下下~ (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="204"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="205"/>
         <source>设置示波图外观</source>
         <translation>设置示波图外观~ (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="206"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="207"/>
         <source>进度条菜单</source>
         <translation>进度条菜单~ (๑•́ω•̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="209"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="210"/>
         <source>设置控件外观</source>
         <translation>主人，设一下控件外观吧~ (｡&gt;ㅅ&lt;｡)☆</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="212"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="213"/>
         <source>&lt;</source>
         <translation>&lt;</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="213"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="214"/>
         <source>&gt;</source>
         <translation>&gt;</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="196"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="197"/>
         <source>音频示波图</source>
         <translation>音频示波图~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="202"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="203"/>
         <source>设置最大波数据大小</source>
         <translation>设置最大波数据大小~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="271"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="272"/>
         <source>插件控制</source>
         <translation>插件控制~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="272"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="273"/>
         <source>载入插件</source>
         <translation>载入插件~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/module/previewfile/preview_file_widget.h" line="273"/>
+        <location filename="../core/module/previewfile/preview_file_widget.h" line="274"/>
         <source>设置插件索引</source>
         <translation>设置插件索引~ (￣▽￣)~*</translation>
     </message>
@@ -5130,144 +5130,144 @@ void Info_Widget::updateFolderSize()
         <translation>进程~ (๑•́ω•̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="335"/>
+        <location filename="../core/process_widget.cpp" line="342"/>
         <source>无效的本地图片</source>
         <translation>无效的本地图图！ (๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="357"/>
+        <location filename="../core/process_widget.cpp" line="364"/>
         <source>获取文字</source>
         <translation>鲸鲸去取文字啦~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="357"/>
+        <location filename="../core/process_widget.cpp" line="364"/>
         <source>输入文字</source>
         <translation>主人，输入文字吧~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="381"/>
-        <location filename="../core/process_widget.cpp" line="402"/>
+        <location filename="../core/process_widget.cpp" line="388"/>
+        <location filename="../core/process_widget.cpp" line="409"/>
         <source>获取颜色</source>
         <translation>鲸鲸去取颜色啦~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="390"/>
-        <location filename="../core/process_widget.cpp" line="412"/>
+        <location filename="../core/process_widget.cpp" line="397"/>
+        <location filename="../core/process_widget.cpp" line="419"/>
         <source>获取数值</source>
         <translation>鲸鲸去取数值啦~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="390"/>
+        <location filename="../core/process_widget.cpp" line="397"/>
         <source>描边大小</source>
         <translation>描边的大小呢~ (｡･ω･｡)ﾉ♡☆</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="390"/>
+        <location filename="../core/process_widget.cpp" line="397"/>
         <source>获取描边大小</source>
         <translation>鲸鲸去取描边大小啦~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="412"/>
+        <location filename="../core/process_widget.cpp" line="419"/>
         <location filename="../core/process_widget.h" line="68"/>
         <source>设置图像高占比</source>
         <translation>设置图图高占比~ (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="412"/>
+        <location filename="../core/process_widget.cpp" line="419"/>
         <source>高占比:</source>
         <translation>高占比呀~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="420"/>
+        <location filename="../core/process_widget.cpp" line="427"/>
         <source>设置运行进程</source>
         <translation>设置运行进程~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="420"/>
+        <location filename="../core/process_widget.cpp" line="427"/>
         <source>设置运行进程:</source>
         <translation>设置运行进程呀~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="428"/>
+        <location filename="../core/process_widget.cpp" line="435"/>
         <source>设置运行路径</source>
         <translation>设置运行路径~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="429"/>
+        <location filename="../core/process_widget.cpp" line="436"/>
         <source>获取运行路径</source>
         <translation>鲸鲸去取运行路径啦~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="435"/>
+        <location filename="../core/process_widget.cpp" line="442"/>
         <source>确认进程</source>
         <translation>确认进程~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="435"/>
+        <location filename="../core/process_widget.cpp" line="442"/>
         <source>最终指令:</source>
         <translation>最终指令呀~ (￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="435"/>
+        <location filename="../core/process_widget.cpp" line="442"/>
         <source>
 运行路径:</source>
         <translation>
 运行路径:~ (⁄ ⁄•⁄ω⁄•⁄ ⁄)♡</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="445"/>
+        <location filename="../core/process_widget.cpp" line="452"/>
         <source>获取.desktop文件</source>
         <translation>鲸鲸去取.desktop文件啦~ (๑´ㅂ`๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="500"/>
+        <location filename="../core/process_widget.cpp" line="507"/>
         <source>设置颜色</source>
         <translation>主人，要设成什么颜色呀？(⁄ ⁄•⁄ω⁄•⁄ ⁄)</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="500"/>
+        <location filename="../core/process_widget.cpp" line="507"/>
         <source>设置按钮颜色</source>
         <translation>设置按钮颜色~ (๑•́ω•̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="500"/>
+        <location filename="../core/process_widget.cpp" line="507"/>
         <source>基础颜色</source>
         <translation>基础颜色~ (๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="500"/>
+        <location filename="../core/process_widget.cpp" line="507"/>
         <source>按下颜色</source>
         <translation>按下颜色~ (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="500"/>
+        <location filename="../core/process_widget.cpp" line="507"/>
         <source>悬停(hover)颜色</source>
         <translation>悬停(hover)的颜色呀~ (｡•́︿•̀｡)♡</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="714"/>
+        <location filename="../core/process_widget.cpp" line="721"/>
         <source>远程加载失败: %1</source>
         <translation>远程加载失败: %1~ (๑•̀ㅁ•́๑)✧♡</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="721"/>
+        <location filename="../core/process_widget.cpp" line="728"/>
         <source>远程加载数据为空</source>
         <translation>远程加载数据为空呢... (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="739"/>
+        <location filename="../core/process_widget.cpp" line="746"/>
         <source>无法打开数据缓冲</source>
         <translation>呜...打不开数据缓冲 (｡&gt;ㅅ&lt;｡)</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="758"/>
+        <location filename="../core/process_widget.cpp" line="765"/>
         <source>无效的图像数据</source>
         <translation>无效的图图数据！ (๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
-        <location filename="../core/process_widget.cpp" line="243"/>
-        <location filename="../core/process_widget.cpp" line="264"/>
-        <location filename="../core/process_widget.cpp" line="303"/>
+        <location filename="../core/process_widget.cpp" line="250"/>
+        <location filename="../core/process_widget.cpp" line="271"/>
+        <location filename="../core/process_widget.cpp" line="310"/>
         <location filename="../core/process_widget.h" line="56"/>
         <source>运行</source>
         <translation>运行！ (｡･ω･｡)ﾉ♡</translation>
@@ -5412,69 +5412,69 @@ void Info_Widget::updateFolderSize()
         <translation>INI 缺少段 [%1]~ ( • ̀ω•́ )✧☆</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="25"/>
-        <location filename="../core/tools/file/file_control.cpp" line="31"/>
-        <location filename="../core/tools/file/file_control.cpp" line="56"/>
-        <location filename="../core/tools/file/file_control.cpp" line="68"/>
-        <location filename="../core/tools/file/file_control.cpp" line="92"/>
-        <location filename="../core/tools/file/file_control.cpp" line="99"/>
-        <location filename="../core/tools/file/file_control.cpp" line="353"/>
-        <location filename="../core/tools/file/file_control.cpp" line="386"/>
+        <location filename="../core/tools/file/file_control.cpp" line="20"/>
+        <location filename="../core/tools/file/file_control.cpp" line="26"/>
+        <location filename="../core/tools/file/file_control.cpp" line="51"/>
+        <location filename="../core/tools/file/file_control.cpp" line="63"/>
+        <location filename="../core/tools/file/file_control.cpp" line="87"/>
+        <location filename="../core/tools/file/file_control.cpp" line="94"/>
+        <location filename="../core/tools/file/file_control.cpp" line="348"/>
+        <location filename="../core/tools/file/file_control.cpp" line="382"/>
         <source>错误</source>
         <translation>呜哇！出错了，主人对不起... (｡&gt;ㅅ&lt;｡)</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="25"/>
+        <location filename="../core/tools/file/file_control.cpp" line="20"/>
         <source>无法打开源文件 %1,权限不足或文件不存在</source>
         <translation>无法打开源文件 %1,权限不足或文件不存在~ (￣▽￣)~*☆</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="31"/>
+        <location filename="../core/tools/file/file_control.cpp" line="26"/>
         <source>无法创建目标文件 %1,请检查权限</source>
         <translation>无法创建目标文件 %1,请检查权限~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="56"/>
+        <location filename="../core/tools/file/file_control.cpp" line="51"/>
         <source>读取源文件失败,错误码:%1</source>
         <translation>读取源文件失败,错误码:%1~ (｡•́︿•̀｡)</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="68"/>
+        <location filename="../core/tools/file/file_control.cpp" line="63"/>
         <source>写入目标文件失败,请检查磁盘空间或权限</source>
         <translation>写入目标文件失败,请检查磁盘空间或权限~ (๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="92"/>
+        <location filename="../core/tools/file/file_control.cpp" line="87"/>
         <source>源目录不存在：%1</source>
         <translation>源目录不存在：%1~ (￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="99"/>
+        <location filename="../core/tools/file/file_control.cpp" line="94"/>
         <source>无法创建目标目录：%1，请检查权限</source>
         <translation>无法创建目标目录：%1，请检查权限~ (*/ω＼*)</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="274"/>
+        <location filename="../core/tools/file/file_control.cpp" line="259"/>
         <source>正在复制目录...</source>
         <translation>正在复制目录...~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="282"/>
+        <location filename="../core/tools/file/file_control.cpp" line="267"/>
         <source>正在复制文件...</source>
         <translation>正在复制文件...~ (๑•́ω•̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="353"/>
+        <location filename="../core/tools/file/file_control.cpp" line="348"/>
         <source>无法删除已有对象 &quot;%1&quot;,请检查权限</source>
         <translation>无法删除已有对象 &amp;quot;%1&amp;quot;,请检查权限~ (｡&gt;ㅅ&lt;｡)</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="380"/>
+        <location filename="../core/tools/file/file_control.cpp" line="376"/>
         <source>权限不足,无法创建链接</source>
         <translation>权限不足,无法创建链接~ (๑¯ω¯๑)</translation>
     </message>
     <message>
-        <location filename="../core/tools/file/file_control.cpp" line="384"/>
+        <location filename="../core/tools/file/file_control.cpp" line="380"/>
         <source>创建链接失败:%1</source>
         <translation>创建链接失败:%1~ (￣ω￣;)</translation>
     </message>
@@ -5489,32 +5489,32 @@ void Info_Widget::updateFolderSize()
         <translation>鲸鲸去保存文件时遇到权限不合格,是否强制保存啦~ (๑•́ ₃ •̀๑)♡</translation>
     </message>
     <message>
-        <location filename="../desktop_background.cpp" line="196"/>
+        <location filename="../desktop_background.cpp" line="198"/>
         <source>远程加载失败</source>
         <translation>呜...远程加载失败了啦 (｡•́︿•̀｡)</translation>
     </message>
     <message>
-        <location filename="../desktop_background.cpp" line="204"/>
+        <location filename="../desktop_background.cpp" line="206"/>
         <source>远程加载数据为空</source>
         <translation>远程加载数据为空呢... (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../desktop_background.cpp" line="214"/>
+        <location filename="../desktop_background.cpp" line="216"/>
         <source>远程加载Buffer错误</source>
         <translation>呜哇！远程加载Buffer出错了，主人对不起...(⁄ ⁄•⁄ω⁄•⁄ ⁄)♡</translation>
     </message>
     <message>
-        <location filename="../core/tools/commandblacklist.cpp" line="129"/>
+        <location filename="../core/tools/commandblacklist.cpp" line="141"/>
         <source>安全警告</source>
         <translation>安全警告！主人注意~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/tools/commandblacklist.cpp" line="130"/>
+        <location filename="../core/tools/commandblacklist.cpp" line="142"/>
         <source>即将执行的命令命中黑名单，可能存在安全风险。</source>
         <translation>即将执行的命令命中黑名单，可能存在安全风险。~ (≧∇≦)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/tools/commandblacklist.cpp" line="132"/>
+        <location filename="../core/tools/commandblacklist.cpp" line="144"/>
         <source>命令：
 %1
 
@@ -5531,12 +5531,12 @@ void Info_Widget::updateFolderSize()
 是否仍要执行？~ ( • ̀ω•́ )✧♡</translation>
     </message>
     <message>
-        <location filename="../core/tools/commandblacklist.cpp" line="136"/>
+        <location filename="../core/tools/commandblacklist.cpp" line="148"/>
         <source>仍要执行</source>
         <translation>仍要执行！ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/tools/commandblacklist.cpp" line="137"/>
+        <location filename="../core/tools/commandblacklist.cpp" line="149"/>
         <source>取消</source>
         <translation>罢啦罢啦~ (￣▽￣)~*</translation>
     </message>
@@ -5981,8 +5981,8 @@ void Info_Widget::updateFolderSize()
         <translation>查找呀~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="2669"/>
-        <location filename="../core/my_lineedit.cpp" line="2718"/>
+        <location filename="../core/my_lineedit.cpp" line="2682"/>
+        <location filename="../core/my_lineedit.cpp" line="2731"/>
         <source>查找内容</source>
         <translation>查找内容~ (๑•̀ㅂ•́)و</translation>
     </message>
@@ -5992,8 +5992,8 @@ void Info_Widget::updateFolderSize()
         <translation>替换为呀~ (￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../core/my_lineedit.cpp" line="2676"/>
-        <location filename="../core/my_lineedit.cpp" line="2719"/>
+        <location filename="../core/my_lineedit.cpp" line="2689"/>
+        <location filename="../core/my_lineedit.cpp" line="2732"/>
         <source>替换内容</source>
         <translation>替换内容~ ( • ̀ω•́ )✧</translation>
     </message>
@@ -6046,18 +6046,18 @@ void Info_Widget::updateFolderSize()
         <translation>插件(*.so);;所有文件(*.*)~ (๑•́ ₃ •̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/self_carrier.cpp" line="479"/>
-        <location filename="../core/self_carrier.cpp" line="500"/>
+        <location filename="../core/self_carrier.cpp" line="486"/>
+        <location filename="../core/self_carrier.cpp" line="507"/>
         <source>删除载体页</source>
         <translation>呜...要删掉载体页吗？( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/self_carrier.cpp" line="479"/>
+        <location filename="../core/self_carrier.cpp" line="486"/>
         <source>只剩一页, 是否清空该页?</source>
         <translation>只剩一页, 是否清空该页?~ (｡•́︿•̀｡)</translation>
     </message>
     <message>
-        <location filename="../core/self_carrier.cpp" line="500"/>
+        <location filename="../core/self_carrier.cpp" line="507"/>
         <source>是否删除当前载体页?</source>
         <translation>是否删除当前载体页?~ (๑•̀ㅁ•́๑)✧</translation>
     </message>
@@ -7736,165 +7736,165 @@ void Info_Widget::updateFolderSize()
 <context>
     <name>Visual_PulseAudio_Chart</name>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="273"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="288"/>
         <source>左声道 峰值</source>
         <translation>左声道 峰值~ (｡&gt;ㅅ&lt;｡)♡</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="274"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="289"/>
         <source>右声道 峰值</source>
         <translation>右声道 峰值~ (๑¯ω¯๑)♡</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="275"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="290"/>
         <source>左声道 谷值</source>
         <translation>左声道 谷值~ (￣ω￣;)♡</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="276"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="291"/>
         <source>右声道 谷值</source>
         <translation>右声道 谷值~ (๑•̀ω•́)ノ♡</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="285"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="300"/>
         <source>左声道RMS</source>
         <translation>左声道RMS~ (๑•̀ㅂ•́)و✧☆</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="286"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="301"/>
         <source>右声道RMS</source>
         <translation>右声道RMS~ (｡･ω･｡)ﾉ♡☆</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="291"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="306"/>
         <source>左声道dB</source>
         <translation>左声道dB~ (⁄ ⁄•⁄ω⁄•⁄ ⁄)☆</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="292"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="307"/>
         <source>右声道dB</source>
         <translation>右声道dB~ (๑´ㅂ`๑)☆</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="473"/>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="482"/>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="546"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="488"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="497"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="561"/>
         <source>获取数值</source>
         <translation>鲸鲸去取数值啦~ (๑•̀ㅂ•́)و✧</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="473"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="488"/>
         <source>侦测间隔(ms)</source>
         <translation>侦测间隔(ms)~ (๑•́ ₃ •̀๑)☆</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="473"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="488"/>
         <source>获取侦测间隔</source>
         <translation>鲸鲸去取侦测间隔啦~ ( • ̀ω•́ )✧☆</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="482"/>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="546"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="497"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="561"/>
         <source>数据点数量</source>
         <translation>数据点的数量呀~ (｡•́︿•̀｡)☆</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="482"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="497"/>
         <source>获取数据点数量</source>
         <translation>鲸鲸去取数据点数量啦~ (๑•̀ㅁ•́๑)✧☆</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="546"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.cpp" line="561"/>
         <source>获取单次数据点数</source>
         <translation>鲸鲸去取单次数据点数啦~ (￣▽￣)~*☆</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="37"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="39"/>
         <source>开始侦测</source>
         <translation>开始侦测！ (๑•́ω•̀๑)</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="38"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="40"/>
         <source>停止侦测</source>
         <translation>停止侦测~ (๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="39"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="41"/>
         <source>设置侦测间隔</source>
         <translation>设置侦测间隔~ (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="40"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="42"/>
         <source>设置数据点数量</source>
         <translation>设置数据点数量~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="41"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="43"/>
         <source>设置侦测格式</source>
         <translation>设置侦测格式~ (￣ω￣;)</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="42"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="44"/>
         <source>RMS</source>
         <translation>RMS</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="43"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="45"/>
         <source>dB</source>
         <translation>dB</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="44"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="46"/>
         <source>峰值</source>
         <translation>峰值~ (๑•̀ㅁ•́๑)✧</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="45"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="47"/>
         <source>设置侦测模式</source>
         <translation>设置侦测模式~ (｡･ω･｡)ﾉ♡</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="46"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="48"/>
         <source>扬声器</source>
         <translation>扬声器~ (๑•̀ㅂ•́)و</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="47"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="49"/>
         <source>麦克风</source>
         <translation>麦克风~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="49"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="51"/>
         <source>设置后端类型</source>
         <translation>设置后端类型~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="50"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="52"/>
         <source>PulseAudio</source>
         <translation>PulseAudio</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="51"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="53"/>
         <source>ALSA</source>
         <translation>ALSA</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="53"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="55"/>
         <source>单次数据点数</source>
         <translation>单次数据点数~ (￣▽￣)~*</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="54"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="56"/>
         <source>设置字体</source>
         <translation>主人，设一下字体吧~ (๑´ㅂ`๑)</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="55"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="57"/>
         <source>设置折线颜色</source>
         <translation>设置折线颜色~ ( • ̀ω•́ )✧</translation>
     </message>
     <message>
-        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="57"/>
+        <location filename="../core/visual_chart/visual_pulseaudio_chart.h" line="59"/>
         <source>图表设置</source>
         <translation>图表设置~ (๑´ㅂ`๑)</translation>
     </message>

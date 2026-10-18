@@ -31,7 +31,8 @@ static const QStringList kPathNames = {
     "libavutil",
     "libswscale",
     "libswresample",
-    "libavfilter"
+    "libavfilter",
+    "wayland-client"
 };
 static const QStringList kSizeNames = {
     "QNetworkAccessManager",
@@ -136,7 +137,7 @@ void LibraryLoad_Dialog::translateUI()
 }
 void LibraryLoad_Dialog::showDialog(
         QWidget *parent,
-        // 路径（21个）
+        // 路径（22个）
         QString &path_Qt5Network,
         QString &path_Qt5Pdf,
         QString &path_Qt5Svg,
@@ -158,6 +159,7 @@ void LibraryLoad_Dialog::showDialog(
         QString &path_libswscale,
         QString &path_libswresample,
         QString &path_libavfilter,
+        QString &path_wayland_client,
         // 大小（7个）
         size_t &size_QNetworkAccessManager,
         size_t &size_QNetworkRequest,
@@ -171,7 +173,7 @@ void LibraryLoad_Dialog::showDialog(
                 QString, QString, QString, QString, QString,
                 QString, QString, QString, QString, QString,
                 QString, QString, QString, QString, QString,
-                QString,
+                QString, QString,
                 size_t, size_t, size_t, size_t,
                 size_t, size_t, size_t
                 )> onAccepted,
@@ -181,7 +183,7 @@ void LibraryLoad_Dialog::showDialog(
                 QString, QString, QString, QString, QString,
                 QString, QString, QString, QString, QString,
                 QString, QString, QString, QString, QString,
-                QString,
+                QString, QString,
                 size_t, size_t, size_t, size_t,
                 size_t, size_t, size_t
                 )> *dialogUpdateFunc)
@@ -208,7 +210,8 @@ void LibraryLoad_Dialog::showDialog(
         path_libavutil,
         path_libswscale,
         path_libswresample,
-        path_libavfilter
+        path_libavfilter,
+        path_wayland_client
     };
 
     QList<size_t> sizes = {
@@ -233,7 +236,7 @@ void LibraryLoad_Dialog::showDialog(
                 QString p6,  QString p7,  QString p8,  QString p9,  QString p10,
                 QString p11, QString p12, QString p13, QString p14, QString p15,
                 QString p16, QString p17, QString p18, QString p19, QString p20,
-                QString p21,
+                QString p21, QString p22,
                 size_t s1, size_t s2, size_t s3, size_t s4,
                 size_t s5, size_t s6, size_t s7)
         {
@@ -251,7 +254,7 @@ void LibraryLoad_Dialog::showDialog(
                 p6,  p7,  p8,  p9,  p10,
                 p11, p12, p13, p14, p15,
                 p16, p17, p18, p19, p20,
-                p21
+                p21, p22
             };
 
             QList<size_t> update_sizes = {
@@ -293,7 +296,7 @@ void LibraryLoad_Dialog::showDialog(
                 newPaths[5],  newPaths[6],  newPaths[7],  newPaths[8],  newPaths[9],
                 newPaths[10], newPaths[11], newPaths[12], newPaths[13], newPaths[14],
                 newPaths[15], newPaths[16], newPaths[17], newPaths[18], newPaths[19],
-                newPaths[20],
+                newPaths[20], newPaths[21],
                 newSizes[0], newSizes[1], newSizes[2], newSizes[3],
                 newSizes[4], newSizes[5], newSizes[6]
             );

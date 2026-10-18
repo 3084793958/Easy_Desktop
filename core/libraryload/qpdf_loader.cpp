@@ -194,7 +194,11 @@ int QPdf_Loader::loadLibrary(bool force)
     auto loader = Global_Loader::instance();
 
     int ret = loader->loadLibrary(
-        {Global_Loader::defaultPath_Qt5Pdf, "libQt5Pdf.so.5", "libQt5Pdf.so", "Qt5Pdf"},
+        {Global_Loader::defaultPath_Qt5Pdf, "libQt5Pdf.so.5", "libQt5Pdf.so", "Qt5Pdf",
+#ifdef USE_PLATFORM_WIN32
+        "Qt5Pdf.dll",
+#endif
+        },
         {
             {reinterpret_cast<void **>(&m_docCtor),              {"_ZN12QPdfDocumentC1EP7QObject", "_ZN12QPdfDocumentC2EP7QObject"}},
             {reinterpret_cast<void **>(&m_docDtor),              {"_ZN12QPdfDocumentD1Ev", "_ZN12QPdfDocumentD2Ev"}},

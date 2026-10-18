@@ -1,10 +1,13 @@
 #ifndef VISUAL_PULSEAUDIO_CHART_H
 #define VISUAL_PULSEAUDIO_CHART_H
 #include "visual_basic_chart.h"
-#include "core/tools/pulse/pulse_audio_backend.h"
+
 #include <QTimer>
 #include <QFontDatabase>
 #include <QMutex>
+#include <stddef.h>
+
+class AudioBackend;
 class Visual_PulseAudio_Chart : public Visual_Basic_Chart
 {
     Q_OBJECT

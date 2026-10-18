@@ -1055,7 +1055,7 @@ void Audio_Wave_Widget::handleDecodeError()
 }
 void Audio_Wave_Widget::onCompressionFinished(QVector<float> ch0, QVector<float> ch1, int compressFactor, uint64_t version)
 {
-    if (version != m_compressVersion.load())
+    if (version != m_compressVersion.loadRelaxed())
     {
         return;
     }

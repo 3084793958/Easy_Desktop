@@ -1,278 +1,179 @@
 #!/bin/bash
 set -e
-
-# ========================================================
-# install_dev_deps_on_ubuntu1404.sh
-# Ubuntu 14.04 专用开发依赖安装脚本
+# ============================================================
+# Ubuntu 14.04 专用开发依赖安装
 #
-# 目标环境: QT 5.15.8 + GCC 7
+# 用法: ./install_dev_deps_on_ubuntu1404.sh [选项]
+#   --arch=amd64|i386          目标架构 (默认 amd64)
+#   --target=linux|windows|both 构建目标 (默认 linux)
+#   --win-arch=win64|win32     Windows 架构 (默认 win64)
+#   --mirror=tuna|aliyun|ustc|official  临时镜像 (默认 tuna)
+#   --mxe-root=PATH            MXE 目录 (默认 $HOME/mxe)
 #
-# 步骤:
-#   1. 安装 GCC 7 并切换默认版本
-#   2. 安装 Qt 5.15.8 编译依赖
-#   3. (可选) 从源码编译 Qt 5.15.8
-#
-# 注意: Ubuntu 14.04 仓库中没有 Qt 5.15.8 的官方包,
-#       必须从源码编译或使用第三方 PPA。
-# ========================================================
+# 换源仅在脚本运行期间生效, 退出后自动恢复
+# ============================================================
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-BLUE='\033[0;34m'
-NC='\033[0m'
+TARGET_ARCH="amd64"
+TARGET_KIND="linux"
+WIN_ARCH="win64"
+MIRROR="tuna"
+MXE_ROOT="${MXE_ROOT:-$HOME/mxe}"
 
-# ---------- 检查是否为 Ubuntu 14.04 ----------
-if [ ! -f /etc/os-release ]; then
-    echo -e "${RED}无法检测系统发行版${NC}"
-    exit 1
-fi
-. /etc/os-release
-if [[ "$ID" != "ubuntu" || "$VERSION_ID" != "14.04" ]]; then
-    echo -e "${RED}此脚本仅适用于 Ubuntu 14.04, 当前系统: $ID $VERSION_ID${NC}"
-    exit 1
-fi
-echo -e "${GREEN}系统: Ubuntu 14.04 (Trusty)${NC}"
-echo
-
-# ---------- 交互询问 ----------
-ask_install() {
-    local name="$1"
-    local desc="$2"
-    if [ ! -t 0 ]; then
-        return 1
-    fi
-    echo
-    echo -e "${BLUE}>>> $name${NC}"
-    echo -e "    作用: $desc"
-    read -p "    是否执行? [y/N] " ans
-    case "$ans" in
-        [Yy]|[Yy][Ee][Ss]) return 0 ;;
-        *) return 1 ;;
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --arch=*)     TARGET_ARCH="${1#--arch=}"; shift ;;
+        --target=*)   TARGET_KIND="${1#--target=}"; shift ;;
+        --win-arch=*) WIN_ARCH="${1#--win-arch=}"; shift ;;
+        --mirror=*)   MIRROR="${1#--mirror=}"; shift ;;
+        --official)   MIRROR="official"; shift ;;
+        -h|--help)    sed -n 's/^# \{0,1\}//p' "$0" | head -15; exit 0 ;;
+        *) echo "未知参数: $1"; exit 1 ;;
     esac
+done
+
+case "$TARGET_ARCH" in
+    amd64|x86_64) TARGET_ARCH="amd64" ;;
+    i386|i686|x86) TARGET_ARCH="i386" ;;
+    *) echo "不支持的架构: $TARGET_ARCH"; exit 1 ;;
+esac
+
+. /etc/os-release
+[[ "$ID" == "ubuntu" && "$VERSION_ID" == "14.04" ]] || {
+    echo "此脚本仅适用于 Ubuntu 14.04, 当前: $ID $VERSION_ID"; exit 1
 }
 
-# ========================================================
-# 1. 安装 GCC 7
-# ========================================================
-install_gcc7() {
-    echo
-    echo -e "${GREEN}================================================================${NC}"
-    echo -e "${GREEN}  1. 安装 GCC 7${NC}"
-    echo -e "${GREEN}================================================================${NC}"
-    echo -e "    Ubuntu 14.04 默认 GCC 4.8, Qt 5.15.8 需要 C++11/14 支持,"
-    echo -e "    必须升级到 GCC 7。"
-    echo -e "${GREEN}================================================================${NC}"
+case "$MIRROR" in
+    tuna)     MAIN_URL="https://mirrors.tuna.tsinghua.edu.cn/ubuntu-old-releases" ;;
+    aliyun)   MAIN_URL="https://mirrors.aliyun.com/ubuntu-old-releases" ;;
+    ustc)     MAIN_URL="https://mirrors.ustc.edu.cn/ubuntu-old-releases" ;;
+    official) MAIN_URL="http://old-releases.ubuntu.com/ubuntu" ;;
+    *) echo "未知镜像: $MIRROR"; exit 1 ;;
+esac
 
-    sudo apt-get update
-    sudo apt-get install -y software-properties-common python-software-properties
+BACKUP_DIR=""
+restore_sources() {
+    if [[ -n "$BACKUP_DIR" && -d "$BACKUP_DIR" ]]; then
+        sudo cp -af "$BACKUP_DIR/sources.list" /etc/apt/sources.list 2>/dev/null || true
+        if [[ -d "$BACKUP_DIR/sources.list.d" ]]; then
+            sudo rm -rf /etc/apt/sources.list.d
+            sudo cp -a "$BACKUP_DIR/sources.list.d" /etc/apt/sources.list.d
+        fi
+        sudo apt update >/dev/null 2>&1 || true
+        rm -rf "$BACKUP_DIR"
+    fi
+}
+trap 'restore_sources' EXIT
 
-    echo -e "${GREEN}>>> 添加 ubuntu-toolchain-r/test PPA...${NC}"
-    sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
-    sudo apt-get update
+if [[ "$MIRROR" != "official" ]]; then
+    BACKUP_DIR=$(mktemp -d)
+    sudo cp -a /etc/apt/sources.list "$BACKUP_DIR/" 2>/dev/null || true
+    [[ -d /etc/apt/sources.list.d ]] && sudo cp -a /etc/apt/sources.list.d "$BACKUP_DIR/"
+    sudo tee /etc/apt/sources.list >/dev/null <<EOF
+deb ${MAIN_URL}/ trusty main restricted universe multiverse
+deb ${MAIN_URL}/ trusty-updates main restricted universe multiverse
+deb ${MAIN_URL}/ trusty-security main restricted universe multiverse
+EOF
+    sudo rm -rf /etc/apt/sources.list.d/* 2>/dev/null || true
+    sudo apt update
+fi
 
-    echo -e "${GREEN}>>> 安装 gcc-7 g++-7...${NC}"
-    sudo apt-get install -y gcc-7 g++-7
+echo "=== 安装 GCC 7 ==="
+sudo apt install -y software-properties-common python-software-properties
+sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test
+sudo apt update
+sudo apt install -y gcc-7 g++-7
 
-    echo -e "${GREEN}>>> 切换默认编译器为 GCC 7...${NC}"
+if [[ "$TARGET_ARCH" == "amd64" ]]; then
     sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-7 60 \
         --slave /usr/bin/g++ g++ /usr/bin/g++-7
     sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-4.8 50 \
         --slave /usr/bin/g++ g++ /usr/bin/g++-4.8
+fi
 
-    echo -e "${GREEN}>>> 验证: ${NC}"
-    gcc --version | head -1
-    g++ --version | head -1
-}
+if [[ "$TARGET_KIND" == "windows" || "$TARGET_KIND" == "both" ]]; then
+    echo "=== MXE 交叉编译环境 ==="
+    sudo apt install -y \
+        autoconf automake autopoint bison bzip2 flex g++-multilib \
+        gawk gettext git gperf intltool libc6-dev-i386 libgdk-pixbuf2.0-dev \
+        libltdl-dev libncurses5-dev libssl-dev libtool libxml-parser-perl \
+        lzip make openssl p7zip-full patch perl pkg-config python3 ruby \
+        scons sed texinfo unzip wget xz-utils cmake
 
-# ========================================================
-# 2. 安装 Qt 5.15.8 编译依赖
-# ========================================================
-install_qt_build_deps() {
+    [[ ! -d "$MXE_ROOT/.git" ]] && \
+        git clone --depth 1 https://github.com/mxe/mxe.git "$MXE_ROOT"
+
+    case "$WIN_ARCH" in
+        win64) targets="x86_64-w64-mingw32.shared" ;;
+        win32) targets="i686-w64-mingw32.shared" ;;
+        both)  targets="x86_64-w64-mingw32.shared i686-w64-mingw32.shared" ;;
+        *) echo "未知 Windows 架构: $WIN_ARCH"; exit 1 ;;
+    esac
+
+    echo ">>> 构建 MXE Qt5 (qtbase), 预计 30-60 分钟..."
+    (cd "$MXE_ROOT" && make -j"$(nproc)" MXE_TARGETS="$targets" qtbase)
+
     echo
-    echo -e "${GREEN}================================================================${NC}"
-    echo -e "${GREEN}  2. 安装 Qt 5.15.8 编译依赖${NC}"
-    echo -e "${GREEN}================================================================${NC}"
+    echo "=== MXE 就绪: $MXE_ROOT ==="
+    echo "请把 MXE 的 bin 加入 PATH:"
+    echo "  export PATH=$MXE_ROOT/usr/bin:\$PATH"
+    echo "然后编译:"
+    case "$WIN_ARCH" in
+        win64|both) echo "  ./build_deb.sh --target=windows --win-arch=win64" ;;
+    esac
+    case "$WIN_ARCH" in
+        win32|both) echo "  ./build_deb.sh --target=windows --win-arch=win32" ;;
+    esac
+fi
 
-    # ---------- 基础构建工具 ----------
-    echo -e "${GREEN}>>> 基础构建工具...${NC}"
-    sudo apt-get install -y \
-        build-essential \
-        git \
-        perl \
-        python3 \
-        python3-dev \
-        pkg-config \
-        libtool \
-        cmake \
-        wget \
-        unzip
+if [[ "$TARGET_KIND" == "linux" || "$TARGET_KIND" == "both" ]]; then
+    echo "=== 安装 Linux 构建依赖 ==="
+    sudo apt install -y build-essential git wget cmake \
+        libgl1-mesa-dev libglu1-mesa-dev \
+        libxcb1-dev libxcb-xinerama0-dev libxcb-xfixes0-dev \
+        libxcb-xkb-dev libxcb-xtest0-dev libxcb-util-dev libxcb-image0-dev \
+        libxcb-keysyms1-dev libxcb-randr0-dev libxcb-render-util0-dev \
+        libxcb-shape0-dev libxcb-sync-dev libxcb-icccm4-dev \
+        libxkbcommon-dev libxkbcommon-x11-dev \
+        libfontconfig1-dev libfreetype6-dev libdbus-1-dev \
+        libharfbuzz-dev libjpeg-dev libpng-dev libtiff-dev libwebp-dev
 
-    # ---------- Qt 编译所需依赖 ----------
-    echo -e "${GREEN}>>> Qt 编译依赖...${NC}"
-    sudo apt-get install -y \
-        libgl1-mesa-dev \
-        libglu1-mesa-dev \
-        libegl1-mesa-dev \
-        libgles2-mesa-dev \
-        libxcb1-dev \
-        libxcb-xinerama0-dev \
-        libxcb-xfixes0-dev \
-        libxcb-xkb-dev \
-        libxcb-xtest0-dev \
-        libxcb-util-dev \
-        libxcb-util0-dev \
-        libxcb-image0-dev \
-        libxcb-keysyms1-dev \
-        libxcb-randr0-dev \
-        libxcb-render-util0-dev \
-        libxcb-shape0-dev \
-        libxcb-sync-dev \
-        libxcb-icccm4-dev \
-        libxkbcommon-dev \
-        libxkbcommon-x11-dev \
-        libfontconfig1-dev \
-        libfreetype6-dev \
-        libssl-dev \
-        libdbus-1-dev \
-        libglib2.0-dev
-
-    # ---------- 可选: 字体渲染 ----------
-    echo -e "${GREEN}>>> 字体渲染依赖...${NC}"
-    sudo apt-get install -y \
-        libharfbuzz-dev \
-        libjpeg-dev \
-        libpng-dev \
-        libtiff-dev \
-        libwebp-dev
-
-    # ---------- Qt 编译工具 ----------
-    echo -e "${GREEN}>>> Qt 工具...${NC}"
-    sudo apt-get install -y \
-        qt5-qmake \
-        qtbase5-dev-tools \
-        qtchooser
-
-    echo -e "${GREEN}编译依赖安装完成。${NC}"
-}
-
-# ========================================================
-# 3. (可选) 从源码编译 Qt 5.15.8
-# ========================================================
-install_qt_from_source() {
     echo
-    echo -e "${YELLOW}================================================================${NC}"
-    echo -e "${YELLOW}  3. 从源码编译 Qt 5.15.8 (可选)${NC}"
-    echo -e "${YELLOW}================================================================${NC}"
-    echo -e "    Ubuntu 14.04 仓库中没有 Qt 5.15.8, 必须从源码编译。"
-    echo -e "    编译过程可能需要 1-2 小时, 且需要约 20GB 磁盘空间。"
-    echo -e "    源码下载地址: https://download.qt.io/archive/qt/5.15/5.15.8/single/"
-    echo -e "${YELLOW}================================================================${NC}"
+    echo "注意: 14.04 官方仓库 Qt 是 5.2.1, 与项目要求的 5.15 不符。"
+    read -p "是否从源码编译 Qt 5.15.8? (约 1-2 小时) [y/N] " ans
+    if [[ "$ans" =~ ^[Yy] ]]; then
+        QT_VERSION="5.15.8"
+        QT_PREFIX="/opt/qt-${QT_VERSION}-${TARGET_ARCH}"
+        SRC_DIR="$HOME/qt-src"
+        TARBALL="qt-everywhere-src-${QT_VERSION}.tar.xz"
+        QT_MIRROR="https://mirrors.tuna.tsinghua.edu.cn/qt"
+        [[ "$MIRROR" == "official" ]] && QT_MIRROR="https://download.qt.io"
 
-    if ! ask_install "从源码编译 Qt 5.15.8" \
-        "下载 Qt 5.15.8 源码并编译安装到 /opt/qt-5.15.8 (耗时较长)"; then
-        echo -e "${YELLOW}跳过 Qt 源码编译。${NC}"
-        echo -e "${YELLOW}你可以稍后手动执行以下步骤:${NC}"
-        echo -e "  1. 下载: https://download.qt.io/archive/qt/5.15/5.15.8/single/qt-everywhere-src-5.15.8.tar.xz"
-        echo -e "  2. 解压: tar xf qt-everywhere-src-5.15.8.tar.xz"
-        echo -e "  3. 配置: ./configure -prefix /opt/qt-5.15.8 -opensource -confirm-license -nomake examples -nomake tests"
-        echo -e "  4. 编译: make -j\$(nproc)"
-        echo -e "  5. 安装: sudo make install"
-        return
-    fi
+        mkdir -p "$SRC_DIR"; cd "$SRC_DIR"
+        [[ ! -f "$TARBALL" ]] && \
+            wget -c "$QT_MIRROR/archive/qt/5.15/${QT_VERSION}/single/${TARBALL}"
+        [[ ! -d "qt-everywhere-src-${QT_VERSION}" ]] && tar xf "$TARBALL"
+        cd "qt-everywhere-src-${QT_VERSION}"
 
-    local QT_VERSION="5.15.8"
-    local QT_PREFIX="/opt/qt-${QT_VERSION}"
-    local SRC_DIR="${HOME}/qt-src"
-    local TARBALL="qt-everywhere-src-${QT_VERSION}.tar.xz"
-    local DOWNLOAD_URL="https://download.qt.io/archive/qt/5.15/${QT_VERSION}/single/${TARBALL}"
+        PLATFORM_ARG=""
+        [[ "$TARGET_ARCH" == "i386" ]] && PLATFORM_ARG="-platform linux-g++-32"
 
-    mkdir -p "$SRC_DIR"
-    cd "$SRC_DIR"
+        ./configure -prefix "$QT_PREFIX" -opensource -confirm-license -release \
+            $PLATFORM_ARG -nomake examples -nomake tests -no-openssl \
+            -skip qtwebengine -skip qtwebkit -skip qtmultimedia \
+            -skip qtsensors -skip qtconnectivity -skip qtlocation \
+            -skip qtserialport -skip qtserialbus
 
-    # ---------- 下载 ----------
-    if [ ! -f "$TARBALL" ]; then
-        echo -e "${GREEN}>>> 下载 Qt ${QT_VERSION} 源码...${NC}"
-        wget -c "$DOWNLOAD_URL" -O "$TARBALL"
-    else
-        echo -e "${GREEN}>>> 源码包已存在, 跳过下载。${NC}"
-    fi
+        make -j"$(nproc)"
+        sudo make install
 
-    # ---------- 解压 ----------
-    if [ ! -d "qt-everywhere-src-${QT_VERSION}" ]; then
-        echo -e "${GREEN}>>> 解压...${NC}"
-        tar xf "$TARBALL"
-    fi
-    cd "qt-everywhere-src-${QT_VERSION}"
-
-    # ---------- 配置 ----------
-    echo -e "${GREEN}>>> 配置 (前缀: ${QT_PREFIX})...${NC}"
-    ./configure \
-        -prefix "$QT_PREFIX" \
-        -opensource \
-        -confirm-license \
-        -release \
-        -nomake examples \
-        -nomake tests \
-        -no-opengl \
-        -no-openssl \
-        -qt-zlib \
-        -qt-libpng \
-        -qt-libjpeg \
-        -qt-freetype \
-        -qt-harfbuzz \
-        -skip qtwebengine \
-        -skip qtwebkit \
-        -skip qtquick3d \
-        -skip qtmultimedia \
-        -skip qtsensors \
-        -skip qtconnectivity \
-        -skip qtlocation \
-        -skip qtserialport \
-        -skip qtserialbus
-
-    # ---------- 编译 ----------
-    echo -e "${GREEN}>>> 编译 (使用 $(nproc) 个核心, 预计 1-2 小时)...${NC}"
-    make -j"$(nproc)"
-
-    # ---------- 安装 ----------
-    echo -e "${GREEN}>>> 安装到 ${QT_PREFIX}...${NC}"
-    sudo make install
-
-    # ---------- 设置环境 ----------
-    echo -e "${GREEN}>>> 设置环境变量...${NC}"
-    local ENV_FILE="/etc/profile.d/qt-${QT_VERSION}.sh"
-    sudo tee "$ENV_FILE" > /dev/null <<EOF
-export QT_VERSION=${QT_VERSION}
-export QT_PREFIX=${QT_PREFIX}
-export PATH=${QT_PREFIX}/bin:\$PATH
-export LD_LIBRARY_PATH=${QT_PREFIX}/lib:\$LD_LIBRARY_PATH
-export PKG_CONFIG_PATH=${QT_PREFIX}/lib/pkgconfig:\$PKG_CONFIG_PATH
+        sudo tee /etc/profile.d/qt-5.15.8-${TARGET_ARCH}.sh >/dev/null <<EOF
+export PATH=$QT_PREFIX/bin:\$PATH
+export LD_LIBRARY_PATH=$QT_PREFIX/lib:\$LD_LIBRARY_PATH
+export PKG_CONFIG_PATH=$QT_PREFIX/lib/pkgconfig:\$PKG_CONFIG_PATH
 EOF
-    sudo chmod +x "$ENV_FILE"
+        echo "Qt 5.15.8 完成, 请执行: source /etc/profile.d/qt-5.15.8-${TARGET_ARCH}.sh"
+        cd - >/dev/null
+    fi
+fi
 
-    echo -e "${GREEN}Qt ${QT_VERSION} 编译安装完成。${NC}"
-    echo -e "${YELLOW}请执行以下命令使环境变量生效:${NC}"
-    echo -e "  source ${ENV_FILE}"
-    echo -e "或重新登录终端。"
-    echo -e "验证: ${QT_PREFIX}/bin/qmake --version"
-}
-
-# ========================================================
-# 主流程
-# ========================================================
-main() {
-    install_gcc7
-    install_qt_build_deps
-    install_qt_from_source
-
-    echo
-    echo -e "${GREEN}================================================================${NC}"
-    echo -e "${GREEN}  Ubuntu 14.04 开发依赖安装完成${NC}"
-    echo -e "${GREEN}================================================================${NC}"
-    echo -e "  编译器: GCC 7"
-    echo -e "  Qt:     5.15.8 (如选择源码编译)"
-    echo -e "${GREEN}================================================================${NC}"
-}
-
-main
+echo "=== 完成 ==="

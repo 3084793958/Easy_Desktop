@@ -36,10 +36,10 @@ public:
     void update_plugin(PluginsItemInterface * const itemInter, const QString &itemKey);
     PluginsItemInterface *get_interface();
     bool isV_2_0_0_Plugin();
-#ifdef USE_DTK
+
     void update_plugin(PluginsItemInterface_V_2_0_0 * const itemInter, const QString &itemKey);
     PluginsItemInterface_V_2_0_0 *get_interface_V_2_0_0();
-#endif
+
     bool is_Ext_plugin();
     bool is_dde_dock_plugin();
     static bool is_tray_plugin_name(const QString &name);
@@ -69,9 +69,9 @@ private:
     QPoint root_pos;
     QPluginLoader *plugin_loader = new QPluginLoader(this);
     PluginController *plugin_controller = nullptr;
-#ifdef USE_DTK
+
     PluginController_V_2_0_0 *plugin_controller_V_2_0_0 = nullptr;
-#endif
+
 public:
     class Plugin_Item_Widget *item_carrier = nullptr;
     class Plugin_Widget *tips_carrier = nullptr;
@@ -138,11 +138,11 @@ public:
     void plugin_set_size(PluginsItemInterface *const itemInter);
     void plugin_carrier_update(PluginsItemInterface * const itemInter);
     void plugin_carrier_sending_data(PluginsItemInterface * const itemInter);
-#ifdef USE_DTK
+
     void plugin_set_size(PluginsItemInterface_V_2_0_0 *const itemInter);
     void plugin_carrier_update(PluginsItemInterface_V_2_0_0 * const itemInter);
     void plugin_carrier_sending_data(PluginsItemInterface_V_2_0_0 * const itemInter);
-#endif
+
     void plugin_set_size();
     void call_to_show();
     bool is_tray_plugin();

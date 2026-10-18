@@ -1,6 +1,8 @@
 #ifndef MY_LINUX_LIBS_H
 #define MY_LINUX_LIBS_H
 
+#include <cstddef>
+
 class QString;
 
 #include <QVector>
@@ -21,6 +23,29 @@ public:
     static bool atomicReplace(const QString &tempPath, const QString &targetPath);
     static bool setPermissions600(const QString &filePath);
     static void expandPath(QString &expandedPath);
+
+    static bool   isReadableMapped(const void *addr, size_t len);
+    static qint64 copyFileRange(int srcFd, int dstFd, qint64 total);
+    static bool   createSymbolicLink(const QString &targetPath,
+                                     const QString &linkPath,
+                                     int *errorOut = nullptr);
+    static QString errnoString(int err);
+
+    // 用枚举屏蔽各平台 errno 差异,便于上层判断
+    enum class SysErrorKind
+    {
+        None = 0,
+        PermissionDenied,
+        AlreadyExists,
+        NotFound,
+        NotSupported,
+        Unknown
+    };
+    static SysErrorKind classifyError(int err);
+
+    // 安装 SIGSEGV / SIGABRT 处理器,打印调用栈。
+    static void installCrashHandler();
+
 private:
     static bool pathExists(const QString &path);
     static bool isDirectory(const QString &path);

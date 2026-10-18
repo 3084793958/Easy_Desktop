@@ -5,13 +5,21 @@
 #include <math.h>
 #include <QContextMenuEvent>
 
+#ifdef USE_PLATFORM_WIN32
+#include "core/tools/pulse/wasapi_backend.h"
+#else
 #include "core/tools/pulse/pulseaudio_backend.h"
 #include "core/tools/pulse/alsa_backend.h"
+#endif
 
 Visual_PulseAudio_Chart::Visual_PulseAudio_Chart(QWidget *parent, bool old_style)
     :Visual_Basic_Chart(parent, old_style)
 {
+#ifdef USE_PLATFORM_WIN32
+    backend = new Wasapi_Backend();
+#else
     backend = new PulseAudioBackend();
+#endif
 
     Y_max = 120.0;
     Y_min = 120.0;
@@ -107,13 +115,10 @@ void Visual_PulseAudio_Chart::pa_init()
 {
     qRegisterMetaType<const float *>("const float *");
     qRegisterMetaType<size_t>("size_t");
-    backend->setDataCallback([this](const float *left_channel, const float *right_channel, size_t sample_count, int channels)
+    backend->setDataCallback([this](const float *left_channel, const float *right_channel,
+                                    size_t sample_count, int channels)
     {
-        QMetaObject::invokeMethod(this, "onAudioData", Qt::QueuedConnection,
-                                  Q_ARG(const float *, left_channel),
-                                  Q_ARG(const float *, right_channel),
-                                  Q_ARG(size_t, sample_count),
-                                  Q_ARG(int, channels));
+        onAudioData(left_channel, right_channel, sample_count, channels);
     });
 
     backend->initialize();
@@ -138,6 +143,12 @@ void Visual_PulseAudio_Chart::pa_start_monitor()
 }
 void Visual_PulseAudio_Chart::set_backend(bool use_pulseaudio)
 {
+#ifdef USE_PLATFORM_WIN32
+    (void) use_pulseaudio;
+    pulseaudio_action->setChecked(false);
+    alsa_action->setChecked(false);
+    return;
+#else
     pulseaudio_action->setChecked(use_pulseaudio);
     alsa_action->setChecked(!use_pulseaudio);
 
@@ -162,6 +173,7 @@ void Visual_PulseAudio_Chart::set_backend(bool use_pulseaudio)
 
     pa_init();
 
+#endif
 }
 void Visual_PulseAudio_Chart::onAudioData(const float *left_channel, const float *right_channel, size_t sample_count, int channels)
 {
@@ -180,8 +192,8 @@ void Visual_PulseAudio_Chart::onAudioData(const float *left_channel, const float
                 right_peaks_min = std::min(right_channel[i], right_peaks_min);
             }
         }
-        if (std::isinf(left_peaks_max) || std::isnan(left_peaks_max) || std::isinf(right_peaks_max) || std::isnan(right_peaks_max) ||
-                std::isinf(left_peaks_min) || std::isnan(left_peaks_min) || std::isinf(right_peaks_min) || std::isnan(right_peaks_min))
+        if (qIsInf(left_peaks_max) || qIsNaN(left_peaks_max) || qIsInf(right_peaks_max) || qIsNaN(right_peaks_max) ||
+                qIsInf(left_peaks_min) || qIsNaN(left_peaks_min) || qIsInf(right_peaks_min) || qIsNaN(right_peaks_min))
         {
             return;
         }
@@ -216,7 +228,7 @@ void Visual_PulseAudio_Chart::onAudioData(const float *left_channel, const float
         if (right_rms < silence_threshold) right_rms = silence_threshold;
         if (use_rms)
         {
-            if (std::isinf(left_rms) || std::isnan(left_rms) || std::isinf(right_rms) || std::isnan(right_rms))
+            if (qIsInf(left_rms) || qIsNaN(left_rms) || qIsInf(right_rms) || qIsNaN(right_rms))
             {
                 return;
             }
@@ -227,7 +239,7 @@ void Visual_PulseAudio_Chart::onAudioData(const float *left_channel, const float
         {
             float left_db = 20 * log10f(left_rms);
             float right_db = 20 * log10f(right_rms);
-            if (std::isinf(left_db) || std::isnan(left_db) || std::isinf(right_db) || std::isnan(right_db))
+            if (qIsInf(left_db) || qIsNaN(left_db) || qIsInf(right_db) || qIsNaN(right_db))
             {
                 return;
             }

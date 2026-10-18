@@ -1,5 +1,8 @@
 #ifndef DESKTOP_MAIN_H
 #define DESKTOP_MAIN_H
+
+class Process_Widget;
+
 #include "setting_widget.h"
 #include "experimental_settings.h"
 #include "media_widgetaction.h"
@@ -8,6 +11,7 @@
 #include "core/tools/widget_control.hpp"
 #include "core/carrier_geometry/carrier_geometry_host.h"
 #include "core/carrier_geometry/carrier_geometry_plugin_root.h"
+
 class Basic_Desktop : public QWidget
 {
     Q_OBJECT
@@ -136,7 +140,7 @@ public:
     Setting_Widget *setting_widget = nullptr;
     Experimental_Settings *experimental_settings = nullptr;
     Desktop_Background *desktop_background = nullptr;
-    Moving_Process_Widget process_widget_p = QPair<QList<Process_Widget *>, Process_Widget *>({}, nullptr);
+    Moving_Process_Widget process_widget_p;
     QString load_path = QDir::homePath() + "/.local/lib/easy_desktop/config.ini";
     bool *stay_on_top = nullptr;
     int *on_top_time = nullptr;
@@ -189,7 +193,7 @@ private:
     QList<My_Process_Carrier *> my_process_carrier_list;
     QList<Self_Carrier *> self_carrier_list;
     QList<My_Program_Container *> my_program_container_list;
-    QList<Process_Widget *> process_widget_list;
+    QList<class Process_Widget *> process_widget_list;
     QList<File_Tree *> file_tree_list;
 
     QList<Visual_CPU_Chart *> cpu_chart_list;

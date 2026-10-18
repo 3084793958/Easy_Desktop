@@ -3,6 +3,7 @@
 
 #include "pulse_audio_backend.h"
 #include "core/libraryload/pulse_loader.h"
+#include <stddef.h>
 
 class PulseAudioBackend : public AudioBackend
 {

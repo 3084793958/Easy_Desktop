@@ -206,6 +206,18 @@ int X11_Loader::loadLibrary(bool force)
         force
     );
 
+    // [patch:harden_loaders]
+    if (!d->m_openDisplay || !d->m_closeDisplay
+        || !d->m_defaultScreen || !d->m_rootWindow
+        || !d->m_connectionNumber
+        || !d->m_internAtom || !d->m_getWindowProperty || !d->m_xFree
+        || !d->m_raiseWindow || !d->m_lowerWindow
+        || !d->m_setInputFocus || !d->m_flush
+        || !d->m_getWindowAttributes
+        || !d->m_defaultRootWindow)
+    {
+        return -1;
+    }
     d->m_display = d->m_openDisplay(nullptr);
     if (!d->m_display)
     {
@@ -337,7 +349,7 @@ bool X11_Loader::isWindowValid(unsigned long id) const
 }
 void X11_Loader::raiseWindow(unsigned long window)
 {
-    if (isLoaded())
+    if (isLoaded() && d->m_raiseWindow && d->m_flush)
     {
         d->m_raiseWindow(d->m_display, window);
         d->m_flush(d->m_display);
@@ -345,7 +357,7 @@ void X11_Loader::raiseWindow(unsigned long window)
 }
 void X11_Loader::lowerWindow(unsigned long window)
 {
-    if (isLoaded())
+    if (isLoaded() && d->m_lowerWindow && d->m_flush)
     {
         d->m_lowerWindow(d->m_display, window);
         d->m_flush(d->m_display);
@@ -353,7 +365,7 @@ void X11_Loader::lowerWindow(unsigned long window)
 }
 void X11_Loader::setInputFocus(unsigned long window)
 {
-    if (isLoaded())
+    if (isLoaded() && d->m_setInputFocus && d->m_flush)
     {
         d->m_setInputFocus(d->m_display, window, X11_RevertToParent, X11_CurrentTime);
         d->m_flush(d->m_display);
@@ -361,7 +373,7 @@ void X11_Loader::setInputFocus(unsigned long window)
 }
 void X11_Loader::flush()
 {
-    if (isLoaded())
+    if (isLoaded() && d->m_flush)
     {
         d->m_flush(d->m_display);
     }

@@ -1,255 +1,83 @@
 #!/bin/bash
 set -e
-
-# ========================================================
-# install_running_deps.sh
-# Easy_Desktop 运行时依赖安装脚本
+# ============================================================
+# Easy_Desktop 运行时依赖
 #
-# 【强制安装】Qt5 运行时基础 (启动应用必需)
-# 【可选安装】各 Loader 提供额外服务所需的运行时库
-#
-# 说明: Easy_Desktop 通过 QLibrary/dlopen 动态加载以下库,
-#       只有在对应库存在时, 才会启用相应的额外服务。
-#       未安装不会影响程序启动, 只会禁用对应功能。
-# ========================================================
+# 用法: ./install_running_deps.sh [选项]
+#   --arch=amd64|i386|armhf   目标架构 (默认 amd64)
+#   --all                     非交互安装全部可选依赖
+#   --no-optional             只装 Qt 基础
+# ============================================================
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-BLUE='\033[0;34m'
-NC='\033[0m'
+TARGET_ARCH="amd64"
+INSTALL_ALL=0
+NO_OPTIONAL=0
 
-# ---------- 检测系统发行版 ----------
-detect_distro() {
-    if [ -f /etc/os-release ]; then
-        . /etc/os-release
-        if [[ "$ID" == "deepin" || "$ID" == "uos" || "$NAME" =~ "Deepin" || "$NAME" =~ "UOS" ]]; then
-            echo "deepin"
-        elif [[ "$ID" == "ubuntu" || "$ID" == "debian" ]]; then
-            echo "debian"
-        else
-            echo "unknown"
-        fi
-    else
-        echo "unknown"
-    fi
-}
-
-DISTRO=$(detect_distro)
-echo -e "${GREEN}发行版: $DISTRO${NC}"
-
-# ---------- 交互询问 ----------
-# 参数: 名称 描述 包
-ask_install() {
-    local name="$1"
-    local desc="$2"
-    local pkgs="$3"
-    if [ ! -t 0 ]; then
-        return 1
-    fi
-    echo
-    echo -e "${BLUE}>>> $name${NC}"
-    echo -e "    提供额外服务: $desc"
-    echo -e "    需要运行时库: $pkgs"
-    read -p "    是否安装? [y/N] " ans
-    case "$ans" in
-        [Yy]|[Yy][Ee][Ss]) return 0 ;;
-        *) return 1 ;;
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --arch=*)     TARGET_ARCH="${1#--arch=}"; shift ;;
+        --all)        INSTALL_ALL=1; shift ;;
+        --no-optional) NO_OPTIONAL=1; shift ;;
+        -h|--help)    sed -n 's/^# \{0,1\}//p' "$0" | head -10; exit 0 ;;
+        *) echo "未知参数: $1"; exit 1 ;;
     esac
-}
+done
 
-# ========================================================
-# 1. 强制安装: Qt5 运行时基础
-# ========================================================
-install_required_deps() {
-    echo
-    echo -e "${GREEN}================================================================${NC}"
-    echo -e "${GREEN}  强制安装: Easy_Desktop 运行时基础${NC}"
-    echo -e "${GREEN}  (Qt5 应用启动必需)${NC}"
-    echo -e "${GREEN}================================================================${NC}"
-    echo -e "    libqt5core5a     Qt5 核心"
-    echo -e "    libqt5gui5       Qt5 GUI"
-    echo -e "    libqt5widgets5   Qt5 控件"
-    echo -e "${GREEN}================================================================${NC}"
-    sudo apt update
-    sudo apt install -y \
-        libqt5core5a \
-        libqt5gui5 \
-        libqt5widgets5
-}
+case "$TARGET_ARCH" in
+    amd64|x86_64) TARGET_ARCH="amd64" ;;
+    i386|i686|x86) TARGET_ARCH="i386" ;;
+    armhf|armv7|armv7l) TARGET_ARCH="armhf" ;;
+esac
 
-# ========================================================
-# 2. 可选安装: 各 Loader 提供额外服务所需的运行时库
-# ========================================================
-install_loader_deps() {
-    echo
-    echo -e "${YELLOW}================================================================${NC}"
-    echo -e "${YELLOW}  Loader 额外服务依赖 (可选)${NC}"
-    echo -e "${YELLOW}================================================================${NC}"
-    echo -e "Easy_Desktop 通过 dlopen 动态加载以下库以提供额外功能:"
-    echo -e "  ${GREEN}已安装${NC} → 对应额外服务启用"
-    echo -e "  ${RED}未安装${NC} → 对应额外服务禁用 (程序仍可正常启动)"
-    echo -e "请按需选择要安装的项:"
-    echo -e "${YELLOW}================================================================${NC}"
+SFX=""
+if [[ "$TARGET_ARCH" == "i386" ]]; then
+    SFX=":i386"
+    dpkg --print-foreign-architectures | grep -q "^i386$" || {
+        sudo dpkg --add-architecture i386
+        sudo apt update
+    }
+fi
 
-    local pkgs=()
+echo "=== 安装 Qt5 运行时基础 ==="
+sudo apt install -y "libqt5core5a${SFX}" "libqt5gui5${SFX}" "libqt5widgets5${SFX}"
 
-    # -------- X11 Loader --------
-    if ask_install "X11_Loader" \
-        "X11 窗口操作 (嵌入窗口 / 设为桌面 / 工作区切换)" \
-        "libx11-6 libxext6"; then
-        pkgs+=(libx11-6 libxext6)
-    fi
+[[ "$NO_OPTIONAL" == "1" ]] && { echo "=== 跳过可选依赖 ==="; exit 0; }
 
-    # -------- D-Bus Loader --------
-    if ask_install "QDbus_Loader" \
-        "D-Bus 通信 (全局菜单、单实例通信等)" \
-        "libdbus-1-3"; then
-        pkgs+=(libdbus-1-3)
-    fi
+OPT_PKGS=(
+    libx11-6 libxext6 libdbus-1-3 libqt5network5 libqt5svg5
+    libpulse0 libasound2 libcairo2 libglib2.0-0 librsvg2-2
+    libgdk-pixbuf-2.0-0 libarchive13
+)
 
-    # -------- Qt5Network Loader --------
-    if ask_install "QNetwork_Loader" \
-        "远程图片 / 网络请求" \
-        "libqt5network5"; then
-        pkgs+=(libqt5network5)
-    fi
-
-    # -------- Qt5Svg Loader --------
-    if ask_install "QSvg_Loader" \
-        "SVG 渲染 (QtSvg 后端)" \
-        "libqt5svg5"; then
-        pkgs+=(libqt5svg5)
-    fi
-
-    # -------- Qt5Pdf Loader --------
-    if ask_install "QPdf_Loader" \
-        "PDF 预览 (QPdf 后端)" \
-        "libqt5pdf5 libqt5pdfwidgets5"; then
-        pkgs+=(libqt5pdf5 libqt5pdfwidgets5)
-    fi
-
-    # -------- KF5WindowSystem Loader --------
-    if ask_install "KF5_Loader" \
-        "菜单背景模糊效果" \
-        "libkf5windowsystem5"; then
-        pkgs+=(libkf5windowsystem5)
-    fi
-
-    # -------- PulseAudio Loader --------
-    if ask_install "Pulse_Loader" \
-        "音频采集/播放 (PulseAudio 后端)" \
-        "libpulse0"; then
-        pkgs+=(libpulse0)
-    fi
-
-    # -------- ALSA Loader --------
-    if ask_install "Alsa_Loader" \
-        "音频采集/播放 (ALSA 后端)" \
-        "libasound2"; then
-        pkgs+=(libasound2)
-    fi
-
-    # -------- Cairo Loader --------
-    if ask_install "Cairo_Loader" \
-        "SVG 渲染 (Cairo 2D 图形库, Rsvg 后端必需)" \
-        "libcairo2"; then
-        pkgs+=(libcairo2)
-    fi
-
-    # -------- Glib Loader --------
-    if ask_install "Glib_Loader" \
-        "GLib 基础库 (Rsvg 后端必需)" \
-        "libglib2.0-0"; then
-        pkgs+=(libglib2.0-0)
-    fi
-
-    # -------- Rsvg Loader --------
-    if ask_install "Rsvg_Loader" \
-        "SVG 渲染 (Rsvg 后端)" \
-        "librsvg2-2 libgdk-pixbuf-2.0-0"; then
-        pkgs+=(librsvg2-2 libgdk-pixbuf-2.0-0)
-    fi
-
-    # -------- Archive Loader --------
-    if ask_install "Archive_Loader" \
-        "归档文件预览 (zip / tar / 7z 等)" \
-        "libarchive13"; then
-        pkgs+=(libarchive13)
-    fi
-
-    # -------- Poppler Loader --------
-    if ask_install "Poppler_Loader" \
-        "PDF 渲染 (Poppler 后端)" \
-        "libpoppler-cpp0v5"; then
-        pkgs+=(libpoppler-cpp0v5)
-    fi
-
-    # -------- FFmpeg Loader --------
-    echo
-    echo -e "${BLUE}>>> Ffmpeg_Loader${NC}"
-    echo -e "    提供额外服务: 音视频解码 (视频壁纸 / 音视频预览)"
-    echo -e "    需要运行时库: libavformat / libavcodec / libavutil"
-    echo -e "                  libswscale / libswresample / libavfilter"
-    echo -e "                  (自动检测系统上可用的版本号)"
-    if [ -t 0 ]; then
-        read -p "    是否安装? [y/N] " ans
-        if [[ "$ans" =~ ^[Yy] ]]; then
-            local ff_pkgs=()
-            local libs=(libavformat libavcodec libavutil libswscale libswresample libavfilter)
-            for lib in "${libs[@]}"; do
-                local found=""
-                for ver in 60 59 58; do
-                    if apt-cache show "${lib}${ver}" &>/dev/null; then
-                        found="${lib}${ver}"
-                        break
-                    fi
-                done
-                if [ -n "$found" ]; then
-                    ff_pkgs+=("$found")
-                fi
-            done
-            if [ ${#ff_pkgs[@]} -gt 0 ]; then
-                pkgs+=("${ff_pkgs[@]}")
-                echo -e "    ${GREEN}已选定: ${ff_pkgs[*]}${NC}"
-            else
-                echo -e "    ${YELLOW}未找到可用的 FFmpeg 运行时包, 跳过${NC}"
-            fi
+for base in libavformat libavcodec libavutil libswscale libswresample libavfilter; do
+    for ver in 60 59 58; do
+        if apt-cache show "${base}${ver}${SFX}" >/dev/null 2>&1; then
+            OPT_PKGS+=("${base}${ver}")
+            break
         fi
-    fi
+    done
+done
 
-    # -------- Multimedia_Loader 与 Global_Loader 无需额外库 --------
-    echo
-    echo -e "${BLUE}>>> Multimedia_Loader${NC}"
-    echo -e "    组合了 Ffmpeg / Pulse / Alsa 三个 Loader, 无需额外安装"
-    echo
-    echo -e "${BLUE}>>> Global_Loader${NC}"
-    echo -e "    动态加载框架本身, 无需额外安装"
-
-    # -------- 执行安装 --------
-    if [ ${#pkgs[@]} -gt 0 ]; then
+if [[ "$INSTALL_ALL" != "1" ]]; then
+    if [ -t 0 ]; then
         echo
-        echo -e "${GREEN}================================================================${NC}"
-        echo -e "${GREEN}  开始安装所选运行时依赖...${NC}"
-        echo -e "${GREEN}================================================================${NC}"
-        sudo apt install -y "${pkgs[@]}"
+        echo "可选依赖 (提供额外功能, 未安装程序仍可启动):"
+        printf '  - %s\n' "${OPT_PKGS[@]}"
+        echo
+        read -p "是否安装全部可选依赖? [y/N] " ans
+        [[ "$ans" =~ ^[Yy] ]] || { echo "=== 跳过 ==="; exit 0; }
     else
-        echo
-        echo -e "${YELLOW}未选择任何可选依赖, 跳过。${NC}"
+        echo "=== 非交互环境, 跳过 (使用 --all 强制安装) ==="
+        exit 0
     fi
-}
+fi
 
-# ========================================================
-# 主流程
-# ========================================================
-main() {
-    install_required_deps
-    install_loader_deps
+FINAL=()
+for p in "${OPT_PKGS[@]}"; do
+    if apt-cache show "${p}${SFX}" >/dev/null 2>&1; then
+        FINAL+=("${p}${SFX}")
+    fi
+done
 
-    echo
-    echo -e "${GREEN}================================================================${NC}"
-    echo -e "${GREEN}  运行时依赖处理完毕${NC}"
-    echo -e "${GREEN}================================================================${NC}"
-}
-
-main
+[[ ${#FINAL[@]} -gt 0 ]] && sudo apt install -y "${FINAL[@]}"
+echo "=== 完成 ==="

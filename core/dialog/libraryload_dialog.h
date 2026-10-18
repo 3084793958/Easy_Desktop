@@ -9,6 +9,7 @@
 #include <QGroupBox>
 #include <QStringList>
 #include <functional>
+#include <stddef.h>
 
 class LibraryLoad_Dialog : public QDialog
 {
@@ -19,7 +20,7 @@ public:
 
     static void showDialog(
         QWidget *parent,
-        // 路径（21个）
+        // 路径（22个）
         QString &path_Qt5Network,
         QString &path_Qt5Pdf,
         QString &path_Qt5Svg,
@@ -41,6 +42,7 @@ public:
         QString &path_libswscale,
         QString &path_libswresample,
         QString &path_libavfilter,
+        QString &path_wayland_client,
         // 大小（7个）
         size_t &size_QNetworkAccessManager,
         size_t &size_QNetworkRequest,
@@ -54,7 +56,7 @@ public:
                 QString, QString, QString, QString, QString,
                 QString, QString, QString, QString, QString,
                 QString, QString, QString, QString, QString,
-                QString,
+                QString, QString,
                 size_t, size_t, size_t, size_t,
                 size_t, size_t, size_t
                 )> onAccepted = nullptr,
@@ -64,7 +66,7 @@ public:
                 QString, QString, QString, QString, QString,
                 QString, QString, QString, QString, QString,
                 QString, QString, QString, QString, QString,
-                QString,
+                QString, QString,
                 size_t, size_t, size_t, size_t,
                 size_t, size_t, size_t
                 )> *dialogUpdateFunc = nullptr

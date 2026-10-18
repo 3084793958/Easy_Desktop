@@ -8,6 +8,8 @@
 #include <QEvent>
 #include <QMouseEvent>
 
+#include "core/tools/trans/trans_sender.h"
+
 Carrier_Geometry_Host::Carrier_Geometry_Host(Container *container, QObject *parent)
     : QObject(parent)
     , m_container(container)
@@ -191,7 +193,7 @@ void Carrier_Geometry_Host::notify_save()
 {
     if (m_plugin != nullptr)
     {
-        m_plugin->on_host_save();
+        if (Trans_Sender::save_from_button) m_plugin->on_host_save();
     }
 }
 void Carrier_Geometry_Host::notify_style(QColor theme_color,

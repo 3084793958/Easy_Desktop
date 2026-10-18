@@ -43,7 +43,11 @@ QSvg_Loader::~QSvg_Loader()
 int QSvg_Loader::loadLibrary(bool force)
 {
     return Global_Loader::instance()->loadLibrary(
-                {Global_Loader::defaultPath_Qt5Svg, "libQt5Svg.so.5", "libQt5Svg.so", "Qt5Svg"},
+                {Global_Loader::defaultPath_Qt5Svg, "libQt5Svg.so.5", "libQt5Svg.so", "Qt5Svg",
+#ifdef USE_PLATFORM_WIN32
+        "Qt5Svg.dll",
+#endif
+        },
                 {
                     {reinterpret_cast<void**>(&m_construct),   { "_ZN12QSvgRendererC1ERK7QStringP7QObject" }},
                     {reinterpret_cast<void**>(&m_destruct),    { "_ZN12QSvgRendererD1Ev" }},

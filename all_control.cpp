@@ -1,6 +1,15 @@
 #include "all_control.h"
 #include "core/tools/trans/trans_sender.h"
 #include <QTranslator>
+#include <QGuiApplication>
+
+#ifdef USE_PLATFORM_WIN32
+#  include <QLocalServer>
+#  include <QLocalSocket>
+#  include <QJsonDocument>
+#  include <QJsonObject>
+#  include <QJsonArray>
+#endif
 
 #include "core/tools/my_linux_libs.h"
 #include "core/tools/my_x11_libs.h"
@@ -187,6 +196,10 @@ All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_pa
         stay_on_top_timer->stop();
     }
     background->btnCheck->signal_delta_time = keyscan_timer;
+    // 平台相关: Wayland 下鼠标效果壁纸与 keyscan 均不可用
+    mouse_effect_supported = (QGuiApplication::platformName() != "wayland");
+    background->mouse_effect_supported = mouse_effect_supported;
+
     experimental_settings->update_data();
     Update_Icon_Theme();
     Move_To_Workspace(workspace);
@@ -290,6 +303,33 @@ All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_pa
     workspace_timer->start();
     Refresh_geometry(screen_geometry);
 
+#ifdef USE_PLATFORM_WIN32
+    m_localServer = new QLocalServer(this);
+    QLocalServer::removeServer("Easy_Desktop_IPC");
+    m_localServer->listen("Easy_Desktop_IPC");
+    connect(m_localServer, &QLocalServer::newConnection, this, [this]()
+    {
+        QLocalSocket *sock = m_localServer->nextPendingConnection();
+        connect(sock, &QLocalSocket::readyRead, this, [this, sock]()
+        {
+            QByteArray data = sock->readAll();
+            QJsonDocument doc = QJsonDocument::fromJson(data);
+            if (!doc.isObject())
+            {
+                return;
+            }
+            QJsonObject obj = doc.object();
+            QVariantList args;
+            args << obj["dbus_id"].toInt() << obj["method"].toString();
+            for (const QJsonValue &v : obj["args"].toArray())
+            {
+                args << v.toString();
+            }
+            dbus_slot(args);
+        });
+        connect(sock, &QLocalSocket::disconnected, sock, &QLocalSocket::deleteLater);
+    });
+#else
     QDbus_Loader::instance()->connectSignal(
                 "",
                 "/my/Easy_Desktop",
@@ -299,6 +339,7 @@ All_Control::All_Control(QWidget *parent, QApplication *m_app, QString m_load_pa
     {
         dbus_slot(args);
     });
+#endif
 
 
     auto_save_timer->setInterval(30000);
@@ -554,6 +595,10 @@ void All_Control::dbus_slot(const QVariantList &args)
         else if (name == "libavfilter")
         {
             Global_Loader::defaultPath_libavfilter = path;
+        }
+        else if (name == "wayland-client")
+        {
+            Global_Loader::defaultPath_wayland_client = path;
         }
 
         experimental_settings->update_data();

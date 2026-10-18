@@ -217,6 +217,7 @@ private:
     QColor current_line_text_color = QColor(0, 170, 255, 255);  // 行数区当前行文字颜色
 private:
     Mark_Rule_Highlighter *m_mark_rule_highlighter = nullptr;
+    QString m_current_mark_rule_path;
 public:
     void load_mark_rules(const QString &path);
     void clear_mark_rules();

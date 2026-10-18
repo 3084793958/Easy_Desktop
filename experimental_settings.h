@@ -5,6 +5,7 @@
 #include <QSpinBox>
 #include <QLineEdit>
 #include "core/libraryload/global_loader.h"
+#include <stddef.h>
 
 class Experimental_Settings : public QWidget
 {
@@ -155,6 +156,7 @@ private:
     QString defaultPath_libswscale       = Global_Loader::defaultPath_libswscale      ;
     QString defaultPath_libswresample    = Global_Loader::defaultPath_libswresample   ;
     QString defaultPath_libavfilter      = Global_Loader::defaultPath_libavfilter     ;
+    QString defaultPath_wayland_client   = Global_Loader::defaultPath_wayland_client  ;
     size_t  size_QNetworkAccessManager   = Global_Loader::size_QNetworkAccessManager  ;
     size_t  size_QNetworkRequest         = Global_Loader::size_QNetworkRequest        ;
     size_t  size_QPdfDocument            = Global_Loader::size_QPdfDocument           ;
@@ -168,7 +170,7 @@ private:
             QString, QString, QString, QString, QString,
             QString, QString, QString, QString, QString,
             QString, QString, QString, QString, QString,
-            QString,
+            QString, QString,
             size_t, size_t, size_t, size_t, size_t, size_t, size_t)> libraryLoad_dialogUpdateFunc = nullptr;
 private:
     MultiLineTextInputDialog *m_dialog = new MultiLineTextInputDialog(nullptr);

@@ -1,3 +1,4 @@
+#include <cmath>
 #include "view_wrapper.h"
 
 #include <QVBoxLayout>
@@ -751,7 +752,7 @@ void View_Wrapper::onSizeCalculated()
 
     if (!m_futureWatcher->isFinished())
     {
-        QString sizeStr = formatSize(temp_folder_total_size.load());
+        QString sizeStr = formatSize(temp_folder_total_size.loadRelaxed());
         statusLabel->setText(for_bar_text.arg(sizeStr + tr("(计算中)")));
         return;
     }
@@ -826,7 +827,7 @@ QString View_Wrapper::formatSize(qint64 bytes)
         value /= 1024.0;
         ++unitIdx;
     }
-    return QString("%1 %2").arg(std::round(value * 100) / 100).arg(units[unitIdx]);
+    return QString("%1 %2").arg(::round(value * 100) / 100).arg(units[unitIdx]);
 }
 
 void View_Wrapper::p_save(QSettings *settings)
