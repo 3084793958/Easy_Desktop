@@ -18,6 +18,9 @@ set -e
 #   APP_NAME=<名称>      程序名 (默认 Easy_Desktop)
 #   NO_LOADER=1          跳过 loader 依赖打包
 # ============================================================
+# 脚本位于 build_sh/, build 输出到 build_sh/build
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+BUILD_ROOT="${SCRIPT_DIR}/build"
 
 TARGET_ARCH="amd64"
 TARGET_PLATFORM="x11"
@@ -77,8 +80,8 @@ done
 
 [ ! -x "$LINUXDEPLOYQT" ] && chmod +x "$LINUXDEPLOYQT"
 
-SOURCE_DIR="$(pwd)/build/releases/${TARGET_ARCH}"
-BASE_DIR="$(pwd)/build/build_appimage/${TARGET_ARCH}/${PLATFORM_SUFFIX}"
+SOURCE_DIR="${BUILD_ROOT}/releases/${TARGET_ARCH}"
+BASE_DIR="${BUILD_ROOT}/build_appimage/${TARGET_ARCH}/${PLATFORM_SUFFIX}"
 APPDIR="${BASE_DIR}/AppDir"
 OUTPUT="${OUTPUT:-${BASE_DIR}/${APP_NAME:-Easy_Desktop}-${VARIANT}-${PLATFORM_SUFFIX}-${APPIMAGE_ARCH}.AppImage}"
 APP_ID="${APP_ID:-easy-desktop}"
@@ -87,7 +90,7 @@ BUNDLE_LOADERS=1
 [ "${NO_LOADER:-0}" == "1" ] && BUNDLE_LOADERS=0
 
 BINARY="${SOURCE_DIR}/Easy_Desktop_${TARGET_ARCH}_${PLATFORM_SUFFIX}_${VARIANT}"
-[ ! -f "$BINARY" ] && BINARY="$(pwd)/build/build_${TARGET_ARCH}_${PLATFORM_SUFFIX}_${VARIANT}/Easy_Desktop"
+[ ! -f "$BINARY" ] && BINARY="${BUILD_ROOT}/build_${TARGET_ARCH}_${PLATFORM_SUFFIX}_${VARIANT}/Easy_Desktop"
 [ ! -f "$BINARY" ] && {
     echo "错误: 未找到编译产物"
     echo "  请先运行: ./build_deb.sh ${VARIANT} --arch=${TARGET_ARCH} --platform=${TARGET_PLATFORM}"

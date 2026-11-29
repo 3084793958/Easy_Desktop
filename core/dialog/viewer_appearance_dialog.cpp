@@ -46,6 +46,7 @@ void Viewer_Appearance_Dialog::initUI()
         m_docRadiusSpin->setRange(0, INT_MAX);
         m_docRadiusSpin->setSingleStep(1);
         m_docRadiusSpin->setValue(m_doc_radius);
+        m_docRadiusSpin->setFixedSize(150, 40);
         formLayout->addRow(m_docRadiusLabel, m_docRadiusSpin);
     }
     {
@@ -73,6 +74,7 @@ void Viewer_Appearance_Dialog::initUI()
         m_viewportRadiusSpin->setRange(0, INT_MAX);
         m_viewportRadiusSpin->setSingleStep(1);
         m_viewportRadiusSpin->setValue(m_viewport_radius);
+        m_viewportRadiusSpin->setFixedSize(150, 40);
         formLayout->addRow(m_viewportRadiusLabel, m_viewportRadiusSpin);
     }
 

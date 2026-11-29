@@ -588,7 +588,11 @@ void Visual_PulseAudio_Chart::contextMenuEvent(QContextMenuEvent *event)
     }
     else if (know_what == visual_chart_set)
     {
-        Visual_Chart_Settings_Dialog::showDialog(this, dialog_settings, [this](){update_chart_style();}, nullptr);
+        Visual_Chart_Settings_Dialog::showDialog(nullptr, dialog_settings, [this](const Visual_Chart_Settings_Dialog::Settings &s)
+        {
+            dialog_settings = s;
+            update_chart_style();
+        }, nullptr);
     }
     else
     {

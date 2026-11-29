@@ -2,6 +2,8 @@
 #define PREVIEW_FILE_WIDGET_H
 
 #include <QAtomicInteger>
+#include <QAction>
+#include <QPointer>
 #include <atomic>
 
 #include "core/basic_widget.h"
@@ -25,6 +27,8 @@
 #include <QGraphicsView>
 #include <QMovie>
 #include <QFutureWatcher>
+
+class File_Tree;
 
 class Info_Widget : public QWidget
 {
@@ -78,6 +82,15 @@ public:
     };
     explicit Preview_File_Widget(QWidget *parent, QAction *m_preview_action);
     ~Preview_File_Widget() override;
+
+    /// 记录拥有者 File_Tree, 用于生命周期绑定.
+    /// File_Tree 构造 Preview_File_Widget 后应调用此函数.
+    /// detach_attachments 会通过 attachment_owner() 判断是否需要
+    /// 跳过本控件, 让本控件跟随拥有者一起消失.
+    void set_attachment_owner(File_Tree *owner);
+
+    /// 覆盖 Basic_Widget 的虚函数, 见 basic_widget.h 注释.
+    Basic_Widget *attachment_owner() const override;
     virtual void save(QSettings *settings, QString Token) override;
     virtual void load(QSettings *settings, QString Token) override;
     void updatePreview(QStringList selectionFileList, QString parent_dir, bool force_update = false);
@@ -153,7 +166,8 @@ private:
     void setupFontPreview(const QFileInfo &info) override;
     void setupTarPreview(const QFileInfo &info) override;
 private:
-    QAction *preview_action = nullptr;
+    QPointer<QAction> preview_action;
+    QPointer<File_Tree> m_attachment_owner;
 private slots:
     void prevPdfPage() override;
     void nextPdfPage() override;

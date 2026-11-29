@@ -7,6 +7,7 @@
 #include "interfaces/easy_desktop_class.h"
 
 #include <QTimer>
+#include <QPointer>
 
 class PluginsItemInterface;
 class PluginsItemInterface_V_2_0_0;
@@ -73,9 +74,9 @@ private:
     PluginController_V_2_0_0 *plugin_controller_V_2_0_0 = nullptr;
 
 public:
-    class Plugin_Item_Widget *item_carrier = nullptr;
-    class Plugin_Widget *tips_carrier = nullptr;
-    class Plugin_Widget *popup_carrier = nullptr;
+    QPointer<class Plugin_Item_Widget> item_carrier;
+    QPointer<class Plugin_Widget> tips_carrier;
+    QPointer<class Plugin_Widget> popup_carrier;
     QWidget *item_widget = nullptr;
     QWidget *tips_widget = nullptr;
     QWidget *popup_widget = nullptr;
@@ -162,6 +163,15 @@ protected:
     virtual void enterEvent(QEvent *event);
     virtual void leaveEvent(QEvent *event);
     //music-island补丁
+
+    /// pluginGetCarrierQMenu 只应被调用一次 (插件把 carrier menu 缓存下来,
+    /// 之后通过 carrier_action_sender 响应事件). 重复调用会让插件把
+    /// 同一个 submenu 反复 addMenu 到 carrier 菜单里, 导致 Qt 内部
+    /// QWidget::insertAction 断言失败 (qFatal → abort).
+    /// Plugin_Root::load() 里由于 load_plugin / plugin_position_gui_update /
+    /// update_plugin 三个入口都会走 plugin_carrier_sending_data, 必须做一次性保护.
+    bool m_carrier_qmenu_initialized = false;
+
     Plugin_Root *root = nullptr;
 };
 class Plugin_Item_Widget : public Plugin_Widget

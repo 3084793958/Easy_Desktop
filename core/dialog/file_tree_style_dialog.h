@@ -25,6 +25,7 @@ public:
         QColor &second_color,
         QColor &selected_text_color,
         QColor &header_color,
+        QColor &header_bg_color,
         //按钮
         int &btn_radius,
         QColor &btn_text_color,
@@ -45,7 +46,7 @@ public:
 
         std::function<void(
             QColor, QColor, int,
-            QColor, QColor, QColor, QColor,
+            QColor, QColor, QColor, QColor, QColor,
             int, QColor, QColor, QColor, QColor, QColor,
             QColor, int, QColor,
             QColor, int, QColor, QColor
@@ -69,6 +70,7 @@ private:
     QColor m_second_color = QColor(60, 60, 60);
     QColor m_selected_text_color = QColor(255, 255, 255);
     QColor m_header_color = QColor(230, 230, 230);
+    QColor m_header_bg_color = QColor(60, 60, 60, 200);
 
     //按钮
     int m_btn_radius = 10;
@@ -99,6 +101,7 @@ private:
     QPushButton *m_secondColorBtn = nullptr;
     QPushButton *m_selectedTextColorBtn = nullptr;
     QPushButton *m_headerColorBtn = nullptr;
+    QPushButton *m_headerBgColorBtn = nullptr;
 
     QSpinBox *m_btnRadiusSpin = nullptr;
     QPushButton *m_btnTextColorBtn = nullptr;
@@ -125,6 +128,7 @@ private:
     QLabel *m_secondLabel = nullptr;
     QLabel *m_selectedTextLabel = nullptr;
     QLabel *m_headerLabel = nullptr;
+    QLabel *m_headerBgLabel = nullptr;
     QLabel *m_btnRadiusLabel = nullptr;
     QLabel *m_btnTextLabel = nullptr;
     QLabel *m_btnDisabledTextLabel = nullptr;

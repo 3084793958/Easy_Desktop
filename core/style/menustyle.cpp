@@ -473,3 +473,19 @@ const QFont &MenuStyle::textFont()
 {
     return text_font;
 }
+QString MenuStyle::toolTipStyleSheet() const
+{
+    QColor bg(255 - theme_text_color.red(),
+              255 - theme_text_color.green(),
+              255 - theme_text_color.blue(),
+              255);
+    return QString(
+        "QToolTip {"
+        "  background-color: %1;"
+        "  color: %2;"
+        "  border: 1px solid %1;"
+        "  padding: 4px 6px;"
+        "}"
+    ).arg(bg.name(QColor::HexArgb),
+          theme_text_color.name(QColor::HexArgb));
+}

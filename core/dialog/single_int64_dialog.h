@@ -5,6 +5,7 @@
 #include <QLineEdit>
 #include <QLabel>
 #include <functional>
+#include <limits>
 
 class Single_Int64_Dialog : public QDialog
 {

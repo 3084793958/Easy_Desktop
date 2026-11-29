@@ -13,6 +13,10 @@
 #include <QWheelEvent>
 #include "core/my_process_carrier.h"
 
+#include <QPointer>
+
+class Storage_Container;
+
 class Self_Carrier : public Basic_Widget, public Container
 {
     Q_OBJECT
@@ -68,6 +72,14 @@ public:
     void delete_page(int index);
     void Update_Carrier_Page();
 
+    // 把所有 attachment 控件从本载体各页弹出到 fallback_parent,
+    // 并重新绑定到 fallback_parent 的祖先载体.
+    // 用于:
+    //   1. Self_Carrier::before_delete() —— auto_close == true 的真正删除
+    //   2. Storage_Container::~Storage_Container() —— 内部 Self_Carrier
+    //      即将随宿主销毁(关闭仅隐藏的内层 Self_Carrier 不应该走这里)
+    void detach_attachments(QWidget *fallback_parent);
+
     void save(QSettings *settings) override;
     void load(QSettings *settings) override;
     void before_delete() override;
@@ -87,6 +99,9 @@ public:
     Carrier_Geometry_Plugin_Root *geometry_plugin_root = nullptr;
 
     bool *m_allow_drop = nullptr;
+    // 所属收纳容器, 为空表示普通顶层 Self_Carrier
+    QPointer<Storage_Container> m_owner_storage;
+    bool show_in_storage = false;
 
 private:
     Control_Dock_Pos control_dock_pos = Control_Dock_Pos::Bottom;
@@ -130,6 +145,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
+    void setVisible(bool visible) override;
 
     void box_select(QRect rect);
     bool is_box_mode() const;

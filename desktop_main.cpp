@@ -18,8 +18,10 @@
 
 #include "core/carrier_geometry/carrier_geometry_host.h"
 #include "core/carrier_geometry/carrier_geometry_plugin_root.h"
+#include "core/storage_container.h"
 
 #include <QFileDialog>
+#include <QtGlobal>
 
 Basic_Desktop::Basic_Desktop(QWidget *parent, int m_desktop_width, int m_desktop_height)
     :QWidget(parent)
@@ -416,6 +418,7 @@ Desktop_Main::Desktop_Main(QWidget *parent)
     background_Add_Action->addAction(file_table_action);
     background_Add_Action->addAction(my_process_Carrier_action);
     background_Add_Action->addAction(my_self_carrier_action);
+    background_Add_Action->addAction(storage_container_action);
     background_Add_Action->addAction(my_program_INNER_action);
     background_Add_Action->addAction(plugin_widget_action);
 
@@ -504,6 +507,34 @@ Desktop_Main::~Desktop_Main()
         m_createTimer->stop();
     }
     disconnect();
+}
+void Desktop_Main::configure_self_carrier(Self_Carrier *w,
+                                          int *config_page,
+                                          int *config_number,
+                                          QList<QWidget *> *config_list,
+                                          Storage_Container *owner)
+{
+    if (w == nullptr)
+    {
+        return;
+    }
+    w->set_now_page(config_page);
+    w->set_desktop_number(config_number);
+    w->set_basic_list(config_list);
+    w->set_external_menu(background_Add_Action);
+    w->set_create_widget_func([this](QAction *a, QWidget *p, QPoint pos2,
+                                     int *cp, int *cn, QList<QWidget *> *cl,
+                                     Basic_Widget **out) -> bool
+    {
+        return create_widget_by_action(a, p, pos2, cp, cn, cl, out);
+    });
+    w->set_drop_files_func([this](QWidget *p, const QStringList &fs, QPoint pos,
+                                  int *cp, int *cn, QList<QWidget *> *cl, int to_carrier_id)
+    {
+        create_file_widgets_at(p, fs, pos, cp, cn, cl, to_carrier_id);
+    });
+    w->m_allow_drop = allow_drop;
+    w->m_owner_storage = owner;
 }
 QWidget *Desktop_Main::get_N_parentWidget(QWidget *ptr, int num)
 {
@@ -762,6 +793,41 @@ void Desktop_Main::contextMenuEvent(QContextMenuEvent *event)
         if (now_page >= 0 && now_page < desktop_core_dock_list.count())
         {
             auto desktop = desktop_core_dock_list[now_page];
+            const QList<QObject *> children = desktop->children();
+            for (QObject *obj : children)
+            {
+                Basic_Widget *bw = qobject_cast<Basic_Widget *>(obj);
+                if (!bw || !bw->is_attachment) continue;
+                Basic_Widget *owner = bw->attachment_owner();
+                if (owner != nullptr && owner->parentWidget() == desktop) continue;
+                QWidget *target_parent = (owner != nullptr) ? owner->parentWidget() : nullptr;
+                if (target_parent && target_parent != desktop)
+                {
+                    QPoint global_topleft = bw->mapToGlobal(QPoint(0, 0));
+                    if (geometry_host != nullptr) geometry_host->unregister_widget(bw);
+                    bw->set_geometry_host(nullptr);
+                    bw->current_carrier = -1;
+                    bw->in_carrier = false;
+                    bw->setParent(target_parent);
+                    QPoint local = target_parent->mapFromGlobal(global_topleft);
+                    bw->move(local);
+                    bw->show();
+                    QWidget *w = target_parent;
+                    while (w)
+                    {
+                        if (auto *c = dynamic_cast<Container *>(w))
+                        {
+                            if (c->container_id() >= 0) { bw->in_carrier = true; bw->current_carrier = c->container_id(); }
+                            c->rebind_widget_context(bw);
+                            Carrier_Geometry_Host *new_host = c->container_geometry_host();
+                            if (new_host != nullptr) { bw->set_geometry_host(new_host); new_host->register_widget(bw, c->current_page()); }
+                            break;
+                        }
+                        w = w->parentWidget();
+                    }
+                    remove_selected(bw);
+                }
+            }
             desktop_core_dock_list.removeAt(now_page);
             delete desktop;
             Desktop_NUmber = desktop_core_dock_list.count();
@@ -855,8 +921,31 @@ void Desktop_Main::contextMenuEvent(QContextMenuEvent *event)
             {"QPdf_Loader",       [](bool force){ return QPdf_Loader::instance()->loadLibrary(force); }},
             {"QSvg_Loader",       [](bool force){ return QSvg_Loader::instance()->loadLibrary(force); }},
             {"Rsvg_Loader",       [](bool force){ return Rsvg_Loader::instance()->loadLibrary(force); }},
-            {"X11_Loader",        [](bool force){ return X11_Loader::instance()->loadLibrary(force); }},
-            {"Wayland_Loader",    [](bool force){ return Wayland_Loader::instance()->loadLibrary(force); }}
+            // X11 / Wayland 的"是否可用"取决于运行期会话,不能只看 loadLibrary 返回值:
+            //   - XWayland 下 X11_Loader::loadLibrary 可以成功打开 display,
+            //     但 My_X11_Libs::isAvailable() 会因 isXWayland() 返回 false;
+            //   - 纯 X11 会话下 Wayland_Loader 的 wl_display_connect 失败,loadLibrary 本身已返回 -1。
+            // 把可用性检查包进 loadFunc,重试对话框(force=true)也会走同一套判定。
+            {"X11_Loader",
+             [](bool force)
+             {
+                 int r = X11_Loader::instance()->loadLibrary(force);
+                 if (r == 0 && !My_X11_Libs::isAvailable())
+                 {
+                     return -1;
+                 }
+                 return r;
+             }},
+            {"Wayland_Loader",
+             [](bool force)
+             {
+                 int r = Wayland_Loader::instance()->loadLibrary(force);
+                 if (r == 0 && !Wayland_Loader::instance()->isLoaded())
+                 {
+                     return -1;
+                 }
+                 return r;
+             }}
         };
 
         QList<LoaderResult> results;
@@ -1674,25 +1763,38 @@ bool Desktop_Main::create_widget_by_action(QAction *action,
     else if (action == my_self_carrier_action)
     {
         Self_Carrier *w = new Self_Carrier(parent_widget);
+        w->move(pos);
+        configure_self_carrier(w, config_page, config_number, config_list, nullptr);
+        self_carrier_list.append(w);
+        w->my_self_carrier_list = &self_carrier_list;
+        if (out_widget) *out_widget = w;
+        return true;
+    }
+    else if (action == storage_container_action)
+    {
+        Storage_Container *w = new Storage_Container(parent_widget);
         w->set_now_page(config_page);
         w->set_desktop_number(config_number);
         w->set_basic_list(config_list);
         w->move(pos);
-        w->set_external_menu(background_Add_Action);
-        w->set_create_widget_func([this](QAction *a, QWidget *p, QPoint pos2,
-                                         int *cp, int *cn, QList<QWidget *> *cl,
-                                         Basic_Widget **out) -> bool
+        storage_container_list.append(w);
+        w->my_storage_container_list = &storage_container_list;
+        w->set_configure_carrier_func([this, config_page, config_number, config_list, w](Storage_Container *, Self_Carrier *carrier)
         {
-            return create_widget_by_action(a, p, pos2, cp, cn, cl, out);
+            configure_self_carrier(carrier, config_page, config_number, config_list, w);
+            self_carrier_list.append(carrier);
+            carrier->my_self_carrier_list = &self_carrier_list;
         });
-        w->set_drop_files_func([this](QWidget *p, const QStringList &fs, QPoint pos,
-                                      int *cp, int *cn, QList<QWidget *> *cl, int to_carrier_id)
+        w->create_inner_carrier();
+        if (geometry_host != nullptr)
         {
-            create_file_widgets_at(p, fs, pos, cp, cn, cl, to_carrier_id);
-        });
-        self_carrier_list.append(w);
-        w->my_self_carrier_list = &self_carrier_list;
-        w->m_allow_drop = allow_drop;
+            int page = (config_page != nullptr) ? *config_page : 0;
+            geometry_host->register_widget(w, page);
+            if (w->inner_carrier() != nullptr)
+            {
+                geometry_host->register_widget(w->inner_carrier(), page);
+            }
+        }
         if (out_widget) *out_widget = w;
         return true;
     }
@@ -2175,7 +2277,16 @@ void Desktop_Main::save(QString path, bool from_button)
     if (my_lineedit_list.count() != 0) settings.setValue("my_lineedit_list_count", my_lineedit_list.count());
     if (my_plainlineedit_list.count() != 0) settings.setValue("my_plainlineedit_list_count", my_plainlineedit_list.count());
     if (my_process_carrier_list.count() != 0) settings.setValue("my_process_carrier_list_count", my_process_carrier_list.count());
-    if (self_carrier_list.count() != 0) settings.setValue("self_carrier_list_count", self_carrier_list.count());
+    int plain_self_carrier_count = 0;
+    for (int i = 0; i < self_carrier_list.count(); ++i)
+    {
+        if (self_carrier_list[i]->m_owner_storage.isNull())
+        {
+            plain_self_carrier_count++;
+        }
+    }
+    if (plain_self_carrier_count != 0) settings.setValue("self_carrier_list_count", plain_self_carrier_count);
+    if (storage_container_list.count() != 0) settings.setValue("storage_container_list_count", storage_container_list.count());
     if (my_program_container_list.count() != 0) settings.setValue("my_program_container_list_count", my_program_container_list.count());
     if (process_widget_list.count() != 0) settings.setValue("process_widget_list_count", process_widget_list.count());
 
@@ -2261,14 +2372,25 @@ void Desktop_Main::save(QString path, bool from_button)
     control_Dock->save(&settings);
 
     //
-    int count = self_carrier_list.count();
-    for (int i = 0; i < count; i++)
+    int plain_self_carrier_index = 0;
+    for (int i = 0; i < self_carrier_list.count(); ++i)
     {
-        settings.beginGroup(QString("self_carrier%1").arg(i));
+        if (!self_carrier_list[i]->m_owner_storage.isNull())
+        {
+            continue;
+        }
+        settings.beginGroup(QString("self_carrier%1").arg(plain_self_carrier_index));
         self_carrier_list[i]->save(&settings);
         settings.endGroup();
+        plain_self_carrier_index++;
     }
-    count = my_process_carrier_list.count();
+    for (int i = 0; i < storage_container_list.count(); ++i)
+    {
+        settings.beginGroup(QString("storage_container%1").arg(i));
+        storage_container_list[i]->save(&settings);
+        settings.endGroup();
+    }
+    int count = my_process_carrier_list.count();
     for (int i = 0; i < count; i++)
     {
         settings.beginGroup(QString("my_process_carrier%1").arg(i));
@@ -2507,13 +2629,18 @@ void Desktop_Main::load()
     {
         desktop_background->Mouse_Pause();
     }
+
+    Carrier_Registry::instance()->Reset();
+
     Desktop_NUmber = settings.value("desktop_number", 0).toInt();
     int desktop_core_dock_list_count = desktop_core_dock_list.count();
     for (int i = 0; i < desktop_core_dock_list_count; i++)
     {
-        desktop_core_dock_list[0]->~Basic_Desktop();
+        auto *ptr = desktop_core_dock_list[0];
         desktop_core_dock_list.removeAt(0);
+        ptr->deleteLater();
     }
+
     for (int i = 0; i < Desktop_NUmber; i++)
     {
         Basic_Desktop *basic_desktop = new Basic_Desktop(this, desktop_width, desktop_height);
@@ -2544,6 +2671,7 @@ void Desktop_Main::load()
     int my_plainlineedit_list_count = settings.value("my_plainlineedit_list_count", 0).toInt();
     int my_process_carrier_list_count = settings.value("my_process_carrier_list_count", 0).toInt();
     int self_carrier_list_count = settings.value("self_carrier_list_count", 0).toInt();
+    int storage_container_list_count = settings.value("storage_container_list_count", 0).toInt();
     int my_program_container_list_count = settings.value("my_program_container_list_count", 0).toInt();
 
     int cpu_chart_list_count = settings.value("cpu_chart_list_count", 0).toInt();
@@ -2578,6 +2706,7 @@ void Desktop_Main::load()
     my_plainlineedit_list.clear();
     my_process_carrier_list.clear();
     self_carrier_list.clear();
+    storage_container_list.clear();
     my_program_container_list.clear();
     process_widget_list.clear();
     file_tree_list.clear();
@@ -2597,15 +2726,15 @@ void Desktop_Main::load()
 
     plugin_root_list.clear();
 
-    auto restore_carrier = [](Basic_Widget *widget)
+    auto restore_carrier = [](Basic_Widget *widget) -> bool
     {
         if (!widget)
         {
-            return;
+            return false;
         }
         if (widget->current_carrier < 0)
         {
-            return;
+            return false;
         }
         int target_id = widget->current_carrier;
         widget->current_carrier = -1;
@@ -2613,7 +2742,12 @@ void Desktop_Main::load()
         Container *c = Carrier_Registry::instance()->Get(target_id);
         if (c)
         {
-            QWidget *target_page = c->container_widget();
+            int target_page_idx = widget->saved_carrier_page;
+            if (target_page_idx < 0 || target_page_idx >= c->page_count())
+            {
+                target_page_idx = c->current_page();
+            }
+            QWidget *target_page = c->page_widget(target_page_idx);
             if (target_page)
             {
                 QPoint saved_pos = widget->pos();
@@ -2621,45 +2755,63 @@ void Desktop_Main::load()
                 widget->in_carrier = true;
                 widget->current_carrier = target_id;
                 widget->move(saved_pos);
-                widget->show();
+                
+                c->rebind_widget_context(widget);
+
+                Carrier_Geometry_Host *new_host = c->container_geometry_host();
+                Carrier_Geometry_Host *old_host = widget->geometry_host();
+                if (old_host != nullptr && old_host != new_host)
+                {
+                    old_host->unregister_widget(widget);
+                }
+                if (new_host)
+                {
+                    widget->set_geometry_host(new_host);
+                    new_host->register_widget(widget, target_page_idx);
+                }
+                return true;
             }
         }
+        return false;
     };
 
+    // ===== 阶段 A1：创建并 load 顶层 Self_Carrier（仅 load，不 restore、不 show） =====
     for (int i = 0; i < self_carrier_list_count; i++)
     {
         Self_Carrier *self_carrier = new Self_Carrier(desktop_core_dock_list[now_page]);
-        self_carrier->set_now_page(&now_page);
-        self_carrier->set_desktop_number(&Desktop_NUmber);
-        self_carrier->set_basic_list(reinterpret_cast<QList<QWidget *> *>(&desktop_core_dock_list));
         self_carrier->move(0, 0);
+        configure_self_carrier(self_carrier, &now_page, &Desktop_NUmber,
+                               reinterpret_cast<QList<QWidget *> *>(&desktop_core_dock_list), nullptr);
         self_carrier_list.append(self_carrier);
         self_carrier->my_self_carrier_list = &self_carrier_list;
-        self_carrier->m_allow_drop = allow_drop;
-
-        self_carrier->set_create_widget_func([this](QAction *a, QWidget *p, QPoint pos2,
-                                         int *cp, int *cn, QList<QWidget *> *cl,
-                                         Basic_Widget **out) -> bool
-        {
-            return create_widget_by_action(a, p, pos2, cp, cn, cl, out);
-        });
-        self_carrier->set_drop_files_func([this](QWidget *p, const QStringList &fs, QPoint pos,
-                                      int *cp, int *cn, QList<QWidget *> *cl, int to_carrier_id)
-        {
-            create_file_widgets_at(p, fs, pos, cp, cn, cl, to_carrier_id);
-        });
 
         settings.beginGroup(QString("self_carrier%1").arg(i));
         self_carrier->load(&settings);
         settings.endGroup();
-        restore_carrier(self_carrier);
-        self_carrier->show();
-
-        if (geometry_host != nullptr)
-        {
-            geometry_host->register_widget(self_carrier, now_page);
-        }
     }
+    // ===== 阶段 A2：创建并 load Storage_Container（会创建 inner_carrier 并加入 self_carrier_list） =====
+    for (int i = 0; i < storage_container_list_count; i++)
+    {
+        Storage_Container *sc = new Storage_Container(desktop_core_dock_list[now_page]);
+        sc->set_now_page(&now_page);
+        sc->set_desktop_number(&Desktop_NUmber);
+        sc->set_basic_list(reinterpret_cast<QList<QWidget *> *>(&desktop_core_dock_list));
+        sc->move(0, 0);
+        storage_container_list.append(sc);
+        sc->my_storage_container_list = &storage_container_list;
+        sc->set_configure_carrier_func([this, sc](Storage_Container *, Self_Carrier *carrier)
+        {
+            configure_self_carrier(carrier, &now_page, &Desktop_NUmber,
+                                   reinterpret_cast<QList<QWidget *> *>(&desktop_core_dock_list), sc);
+            self_carrier_list.append(carrier);
+            carrier->my_self_carrier_list = &self_carrier_list;
+        });
+        sc->create_inner_carrier();
+        settings.beginGroup(QString("storage_container%1").arg(i));
+        sc->load(&settings);
+        settings.endGroup();
+    }
+    // ===== 阶段 A3：创建并 load My_Process_Carrier =====
     for (int i = 0; i < my_process_carrier_list_count; i++)
     {
         My_Process_Carrier *my_process_Carrier = new My_Process_Carrier(desktop_core_dock_list[now_page]);
@@ -2687,14 +2839,43 @@ void Desktop_Main::load()
         settings.beginGroup(QString("my_process_carrier%1").arg(i));
         my_process_Carrier->load(&settings);
         settings.endGroup();
-        restore_carrier(my_process_Carrier);
-        my_process_Carrier->show();
-
-        if (geometry_host != nullptr)
-        {
-            geometry_host->register_widget(my_process_Carrier, now_page);
-        }
     }
+
+    // ===== 阶段 B：所有载体已创建并 load 完毕，统一 restore_carrier 完成嵌套 =====
+    auto restore_and_show_carrier = [&](Basic_Widget *w)
+    {
+        if (w == nullptr)
+        {
+            return;
+        }
+        bool restored = restore_carrier(w);
+        w->show();
+        if (geometry_host != nullptr && !restored)
+        {
+            int page = widget_page(w);
+            if (page < 0)
+            {
+                page = now_page;
+            }
+            if (w->geometry_host() == nullptr)
+            {
+                geometry_host->register_widget(w, page);
+            }
+        }
+    };
+    for (Self_Carrier *sc : self_carrier_list)
+    {
+        restore_and_show_carrier(sc);
+    }
+    for (Storage_Container *sc : storage_container_list)
+    {
+        restore_and_show_carrier(sc);
+    }
+    for (My_Process_Carrier *c : my_process_carrier_list)
+    {
+        restore_and_show_carrier(c);
+    }
+
     for (int i = 0; i < my_clock_list_count; i++)
     {
         My_Clock *my_clock = new My_Clock(desktop_core_dock_list[now_page]);
@@ -2707,10 +2888,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("my_clock%1").arg(i));
         my_clock->load(&settings);
         settings.endGroup();
-        restore_carrier(my_clock);
+        bool restored = restore_carrier(my_clock);
         my_clock->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(my_clock, now_page);
         }
@@ -2727,10 +2908,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("my_lineedit%1").arg(i));
         my_lineedit->load(&settings);
         settings.endGroup();
-        restore_carrier(my_lineedit);
+        bool restored = restore_carrier(my_lineedit);
         my_lineedit->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(my_lineedit, now_page);
         }
@@ -2747,10 +2928,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("my_plainlineedit%1").arg(i));
         my_lineedit->load(&settings);
         settings.endGroup();
-        restore_carrier(my_lineedit);
+        bool restored = restore_carrier(my_lineedit);
         my_lineedit->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(my_lineedit, now_page);
         }
@@ -2767,10 +2948,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("my_label%1").arg(i));
         my_label->load(&settings);
         settings.endGroup();
-        restore_carrier(my_label);
+        bool restored = restore_carrier(my_label);
         my_label->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(my_label, now_page);
         }
@@ -2787,10 +2968,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("my_program_container%1").arg(i));
         my_program_Carrier->load(&settings);
         settings.endGroup();
-        restore_carrier(my_program_Carrier);
+        bool restored = restore_carrier(my_program_Carrier);
         my_program_Carrier->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(my_program_Carrier, now_page);
         }
@@ -2886,10 +3067,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("process_widget%1").arg(i));
         my_process->load(&settings);
         settings.endGroup();
-        restore_carrier(my_process);
+        bool restored = restore_carrier(my_process);
         my_process->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(my_process, now_page);
         }
@@ -2989,10 +3170,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("file_widget%1").arg(i));
         my_file->load(&settings);
         settings.endGroup();
-        restore_carrier(my_file);
+        bool restored = restore_carrier(my_file);
         my_file->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(my_file, now_page);
         }
@@ -3010,10 +3191,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("cpu_chart%1").arg(i));
         cpu_chart->load(&settings);
         settings.endGroup();
-        restore_carrier(cpu_chart);
+        bool restored = restore_carrier(cpu_chart);
         cpu_chart->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(cpu_chart, now_page);
         }
@@ -3030,10 +3211,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("ram_chart%1").arg(i));
         ram_chart->load(&settings);
         settings.endGroup();
-        restore_carrier(ram_chart);
+        bool restored = restore_carrier(ram_chart);
         ram_chart->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(ram_chart, now_page);
         }
@@ -3050,10 +3231,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("net_chart%1").arg(i));
         net_chart->load(&settings);
         settings.endGroup();
-        restore_carrier(net_chart);
+        bool restored = restore_carrier(net_chart);
         net_chart->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(net_chart, now_page);
         }
@@ -3070,10 +3251,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("disk_chart%1").arg(i));
         disk_chart->load(&settings);
         settings.endGroup();
-        restore_carrier(disk_chart);
+        bool restored = restore_carrier(disk_chart);
         disk_chart->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(disk_chart, now_page);
         }
@@ -3090,10 +3271,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("pulseaudio_chart%1").arg(i));
         pulseaudio_chart->load(&settings);
         settings.endGroup();
-        restore_carrier(pulseaudio_chart);
+        bool restored = restore_carrier(pulseaudio_chart);
         pulseaudio_chart->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(pulseaudio_chart, now_page);
         }
@@ -3112,10 +3293,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("visual_cpu_chart%1").arg(i));
         cpu_chart->load(&settings);
         settings.endGroup();
-        restore_carrier(cpu_chart);
+        bool restored = restore_carrier(cpu_chart);
         cpu_chart->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(cpu_chart, now_page);
         }
@@ -3132,10 +3313,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("visual_ram_chart%1").arg(i));
         ram_chart->load(&settings);
         settings.endGroup();
-        restore_carrier(ram_chart);
+        bool restored = restore_carrier(ram_chart);
         ram_chart->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(ram_chart, now_page);
         }
@@ -3152,10 +3333,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("visual_net_chart%1").arg(i));
         net_chart->load(&settings);
         settings.endGroup();
-        restore_carrier(net_chart);
+        bool restored = restore_carrier(net_chart);
         net_chart->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(net_chart, now_page);
         }
@@ -3172,10 +3353,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("visual_disk_chart%1").arg(i));
         disk_chart->load(&settings);
         settings.endGroup();
-        restore_carrier(disk_chart);
+        bool restored = restore_carrier(disk_chart);
         disk_chart->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(disk_chart, now_page);
         }
@@ -3192,10 +3373,10 @@ void Desktop_Main::load()
         settings.beginGroup(QString("visual_pulseaudio_chart%1").arg(i));
         pulseaudio_chart->load(&settings);
         settings.endGroup();
-        restore_carrier(pulseaudio_chart);
+        bool restored = restore_carrier(pulseaudio_chart);
         pulseaudio_chart->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(pulseaudio_chart, now_page);
         }
@@ -3221,15 +3402,69 @@ void Desktop_Main::load()
         file_tree->compressor_extract_here_process           = compressor_extract_here_process          ;
         file_tree->compressor_extract_to_specifypath_process = compressor_extract_to_specifypath_process;
         file_tree->m_allow_drop = allow_drop;
+        file_tree->first_set_preview_pos();
+        file_tree->update_style(  theme_color
+                                , theme_background_color
+                                , theme_text_color
+                                , select_text_color
+                                , disabled_text_color
+                                , checked_icon_path
+                                , checked_and_selected_icon_path
+                                , radius
+                                , icon_size
+                                , separator_color
+                                , min_width
+                                , on_blurring_type
+                                , text_font
+                                , menu_outline_color
+                                , menu_outline_width
+                                , blur_radius
+                                , highlight_color
+                                  );
         settings.beginGroup(QString("file_tree%1").arg(i));
         file_tree->load(&settings);
         settings.endGroup();
-        restore_carrier(file_tree);
+        bool restored = restore_carrier(file_tree);
         file_tree->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(file_tree, now_page);
+        }
+
+        Preview_File_Widget *pfw = file_tree->get_preview_file_widget();
+        if (pfw)
+        {
+            pfw->set_now_page(&now_page);
+            pfw->set_desktop_number(&Desktop_NUmber);
+            pfw->set_basic_list(reinterpret_cast<QList<QWidget *> *>(&desktop_core_dock_list));
+            QWidget *target_page = file_tree->parentWidget();
+            if (pfw->current_carrier >= 0)
+            {
+                Container *c = Carrier_Registry::instance()->Get(pfw->current_carrier);
+                if (c)
+                {
+                    int target_page_idx = pfw->saved_carrier_page;
+                    if (target_page_idx < 0 || target_page_idx >= c->page_count()) target_page_idx = c->current_page();
+                    target_page = c->page_widget(target_page_idx);
+                }
+            }
+            if (target_page && pfw->parentWidget() != target_page)
+            {
+                pfw->setParent(target_page);
+                int ft_page = this->widget_page(file_tree);
+                if (geometry_host != nullptr) geometry_host->register_widget(pfw, ft_page >= 0 ? ft_page : now_page);
+            }
+            if (pfw->parentWidget() == nullptr) pfw->setParent(desktop_core_dock_list[now_page]);
+            if (file_tree->is_preview_action_checked())
+            {
+                pfw->show();
+                pfw->raise();
+            }
+            else
+            {
+                pfw->hide();
+            }
         }
     }
     for (int i = 0; i < file_table_list_count; i++)
@@ -3252,37 +3487,108 @@ void Desktop_Main::load()
         file_table->compressor_extract_here_process           = compressor_extract_here_process          ;
         file_table->compressor_extract_to_specifypath_process = compressor_extract_to_specifypath_process;
         file_table->m_allow_drop = allow_drop;
+        file_table->first_set_preview_pos();
+        file_table->update_style(  theme_color
+                                 , theme_background_color
+                                 , theme_text_color
+                                 , select_text_color
+                                 , disabled_text_color
+                                 , checked_icon_path
+                                 , checked_and_selected_icon_path
+                                 , radius
+                                 , icon_size
+                                 , separator_color
+                                 , min_width
+                                 , on_blurring_type
+                                 , text_font
+                                 , menu_outline_color
+                                 , menu_outline_width
+                                 , blur_radius
+                                 , highlight_color
+                                   );
         settings.beginGroup(QString("file_table%1").arg(i));
         file_table->load(&settings);
         settings.endGroup();
-        restore_carrier(file_table);
+        bool restored = restore_carrier(file_table);
         file_table->show();
 
-        if (geometry_host != nullptr)
+        if (!restored && geometry_host != nullptr)
         {
             geometry_host->register_widget(file_table, now_page);
+        }
+
+        Preview_File_Widget *pfw = file_table->get_preview_file_widget();
+        if (pfw)
+        {
+            pfw->set_now_page(&now_page);
+            pfw->set_desktop_number(&Desktop_NUmber);
+            pfw->set_basic_list(reinterpret_cast<QList<QWidget *> *>(&desktop_core_dock_list));
+            QWidget *target_page = file_table->parentWidget();
+            if (pfw->current_carrier >= 0)
+            {
+                Container *c = Carrier_Registry::instance()->Get(pfw->current_carrier);
+                if (c)
+                {
+                    int target_page_idx = pfw->saved_carrier_page;
+                    if (target_page_idx < 0 || target_page_idx >= c->page_count()) target_page_idx = c->current_page();
+                    target_page = c->page_widget(target_page_idx);
+                }
+            }
+            if (target_page && pfw->parentWidget() != target_page)
+            {
+                pfw->setParent(target_page);
+                int ft_page = this->widget_page(file_table);
+                if (geometry_host != nullptr) geometry_host->register_widget(pfw, ft_page >= 0 ? ft_page : now_page);
+            }
+            if (pfw->parentWidget() == nullptr) pfw->setParent(desktop_core_dock_list[now_page]);
+            if (file_table->is_preview_action_checked())
+            {
+                pfw->show();
+                pfw->raise();
+            }
+            else
+            {
+                pfw->hide();
+            }
         }
     }
     for (int i = 0; i < plugin_root_list_count; i++)
     {
-        Plugin_Root *plugin_widget = new Plugin_Root(desktop_core_dock_list[now_page]);
-        plugin_widget->set_now_page(&now_page);
-        plugin_widget->set_desktop_number(&Desktop_NUmber);
-        plugin_widget->set_basic_list(reinterpret_cast<QList<QWidget *> *>(&desktop_core_dock_list));
-        plugin_widget->set_root_pos(QPoint(0, 0));
-        plugin_widget->call_update_plugin_carrier();
-        plugin_root_list.append(plugin_widget);
-        plugin_widget->plugin_root_list = &plugin_root_list;
-        settings.beginGroup(QString("plugin_root%1").arg(i));
-        plugin_widget->load(&settings);
-        settings.endGroup();
-
-        if (geometry_host != nullptr)
-        {
-            geometry_host->register_widget(plugin_widget->item_carrier, now_page);
-            geometry_host->register_widget(plugin_widget->tips_carrier, now_page);
-            geometry_host->register_widget(plugin_widget->popup_carrier, now_page);
-        }
+     Plugin_Root *plugin_widget = new Plugin_Root(desktop_core_dock_list[now_page]);
+     plugin_widget->set_now_page(&now_page);
+     plugin_widget->set_desktop_number(&Desktop_NUmber);
+     plugin_widget->set_basic_list(reinterpret_cast<QList<QWidget *> *>(&desktop_core_dock_list));
+     plugin_widget->set_root_pos(QPoint(0, 0));
+     plugin_widget->call_update_plugin_carrier();
+     plugin_root_list.append(plugin_widget);
+     plugin_widget->plugin_root_list = &plugin_root_list;
+     settings.beginGroup(QString("plugin_root%1").arg(i));
+     plugin_widget->load(&settings);
+     settings.endGroup();
+     QWidget *plugin_target_page = plugin_widget->get_desktop_parent();
+     auto fix_plugin_carrier = [this, plugin_target_page, plugin_widget](Basic_Widget *carrier) {
+         if (!carrier) return;
+         QWidget *target = plugin_target_page;
+         if (carrier->current_carrier >= 0)
+         {
+             Container *c = Carrier_Registry::instance()->Get(carrier->current_carrier);
+             if (c)
+             {
+                 int idx = carrier->saved_carrier_page;
+                 if (idx < 0 || idx >= c->page_count()) idx = c->current_page();
+                 target = c->page_widget(idx);
+             }
+         }
+         if (target && carrier->parentWidget() != target)
+         {
+             carrier->setParent(target);
+             int pw_page = this->widget_page(plugin_widget->item_carrier);
+             if (geometry_host != nullptr) geometry_host->register_widget(carrier, pw_page >= 0 ? pw_page : this->now_page);
+         }
+     };
+     fix_plugin_carrier(plugin_widget->item_carrier);
+     fix_plugin_carrier(plugin_widget->tips_carrier);
+     fix_plugin_carrier(plugin_widget->popup_carrier);
     }
     update_style_for_plugin();
 

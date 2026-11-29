@@ -27,6 +27,7 @@ void Single_Int64_Dialog::initUI()
     QFormLayout *formLayout = new QFormLayout;
 
     m_xNumEdit = new QLineEdit;
+    m_xNumEdit->setFixedSize(150, 40);
     {
         QRegularExpression re(QStringLiteral("-?\\d{0,19}"));
         QRegularExpressionValidator *validator = new QRegularExpressionValidator(re, m_xNumEdit);

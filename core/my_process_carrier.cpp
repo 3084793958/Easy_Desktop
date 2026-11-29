@@ -54,6 +54,7 @@ My_Process_Carrier::My_Process_Carrier(QWidget *parent)
     control_Dock->Set_Desktop_Number(&carrier_page_number);
     control_Dock->Set_Dock_Pos(&control_dock_pos);
     control_Dock->show();
+    connect(control_Dock, &Page_Control_Dock::pageChanged, this, &My_Process_Carrier::desktop_Move_Update);
 
     connect(this, &Basic_Widget::size_changed, this, [=]
     {
@@ -407,6 +408,16 @@ void My_Process_Carrier::before_delete()
             {
                 continue;
             }
+            // 与 Self_Carrier::detach_attachments 保持一致:
+            // 若 attachment 的拥有者(如 File_Tree)仍在本页, 说明拥有者会
+            // 随本页一起销毁, attachment 应跟随拥有者一起消失, 不应单独
+            // detach, 否则会出现 "File_Tree 死, Preview_File_Widget 活" 的
+            // 生命周期不同步.
+            Basic_Widget *owner = bw->attachment_owner();
+            if (owner != nullptr && owner->parentWidget() == page)
+            {
+                continue;
+            }
             QPoint global_topleft = bw->mapToGlobal(QPoint(0, 0));
 
             Container *new_container = nullptr;
@@ -433,6 +444,11 @@ void My_Process_Carrier::before_delete()
             }
 
             QPoint local = new_parent->mapFromGlobal(global_topleft);
+            // 先从旧几何宿主注销, 避免旧宿主留下悬挂的 eventFilter / transform / tracking
+            if (geometry_host != nullptr)
+            {
+                geometry_host->unregister_widget(bw);
+            }
             bw->setParent(new_parent);
             bw->set_geometry_host(nullptr);   // 断开旧宿主（若之前已加）
             bw->move(local);
@@ -1088,8 +1104,12 @@ Page_Dock_Button::Page_Dock_Button(QWidget *parent)
     {
         int delta_page = Button_Number - *now_page;
         *now_page = Button_Number;
-        dynamic_cast<Page_Control_Dock *>(this->parent())->Changed_Signals();
-        dynamic_cast<My_Process_Carrier *>(this->parent()->parent()->parent())->desktop_Move_Update(delta_page);
+        Page_Control_Dock *dock = qobject_cast<Page_Control_Dock *>(this->parent());
+        if (dock)
+        {
+            dock->Changed_Signals();
+            emit dock->pageChanged(delta_page);
+        }
     });
     show();
 }

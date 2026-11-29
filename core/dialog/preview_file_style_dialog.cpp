@@ -6,6 +6,7 @@
 #include <QColorDialog>
 #include <QFontDialog>
 #include <QDialogButtonBox>
+#include <climits>
 
 #include "core/tools/trans/trans_sender.h"
 
@@ -33,6 +34,7 @@ void Preview_File_Style_Dialog::initUI()
     m_btnRadiusSpin->setRange(1, INT_MAX);
     m_btnRadiusSpin->setSingleStep(1);
     m_btnRadiusSpin->setValue(m_btn_radius);
+    m_btnRadiusSpin->setFixedSize(150, 40);
     leftLayout->addRow(m_btnRadiusLabel, m_btnRadiusSpin);
 
     {
@@ -137,6 +139,7 @@ void Preview_File_Style_Dialog::initUI()
     m_infoRadiusSpin->setRange(1, INT_MAX);
     m_infoRadiusSpin->setSingleStep(1);
     m_infoRadiusSpin->setValue(m_info_radius);
+    m_infoRadiusSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_infoRadiusLabel, m_infoRadiusSpin);
 
     {
@@ -164,6 +167,7 @@ void Preview_File_Style_Dialog::initUI()
     m_iconRadiusSpin->setRange(1, INT_MAX);
     m_iconRadiusSpin->setSingleStep(1);
     m_iconRadiusSpin->setValue(m_icon_radius);
+    m_iconRadiusSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_iconRadiusLabel, m_iconRadiusSpin);
 
     {
@@ -191,7 +195,7 @@ void Preview_File_Style_Dialog::initUI()
         m_fontBtn->setText(m_font.family() + " " + QString::number(m_font.pointSizeF()));
         connect(m_fontBtn, &QPushButton::clicked, this, [this]()
         {
-            Double_Font_Dialog::showDialog(this, m_font, [this](QFont newFont)
+            Double_Font_Dialog::showDialog(nullptr, m_font, [this](QFont newFont)
             {
                 m_font = newFont;
                 m_fontBtn->setText(m_font.family() + " " + QString::number(m_font.pointSizeF()));

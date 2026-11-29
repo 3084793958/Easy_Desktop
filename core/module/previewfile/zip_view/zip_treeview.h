@@ -104,7 +104,12 @@ private:
     QAction *sort_type_date_Z = new Trans_Action(tr("日期(反)"), "日期(反)", this->metaObject()->className(), this);
 
     QAction *set_icon_size_action = new Trans_Action(tr("设置图标大小"), "设置图标大小", this->metaObject()->className(), this);
-    QAction *set_font_action = new Trans_Action(tr("设置字体"), "设置字体", this->metaObject()->className(), this);
+    QMenu *set_font_menu = new Trans_Menu(tr("设置字体"), "设置字体", this->metaObject()->className(), menu);
+    QAction *set_view_font_action = new Trans_Action(tr("视图字体"), "视图字体", this->metaObject()->className(), this);
+    QAction *set_lineEdit_font_action = new Trans_Action(tr("搜索框字体"), "搜索框字体", this->metaObject()->className(), this);
+    QAction *set_btn_font_action = new Trans_Action(tr("按钮字体"), "按钮字体", this->metaObject()->className(), this);
+    QAction *set_header_font_action = new Trans_Action(tr("表头字体"), "表头字体", this->metaObject()->className(), this);
+    QAction *set_statusBar_font_action = new Trans_Action(tr("状态栏字体"), "状态栏字体", this->metaObject()->className(), this);
 
     QAction *set_style_action = new Trans_Action(tr("设置外观"), "设置外观", this->metaObject()->className(), this);
     //shortcut
@@ -113,6 +118,7 @@ private:
     QAction *shortcut_enter = new QAction("打开", this);
 
     void setMenu();
+    void apply_fonts();
 private:
     virtual void wheelEvent(QWheelEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
@@ -140,6 +146,7 @@ private:
     QColor second_color            = QColor(60, 60, 60)      ;
     QColor selected_text_color     = QColor(255, 255, 255)   ;
     QColor header_color            = QColor(230, 230, 230)   ;
+    QColor header_bg_color         = QColor(60, 60, 60, 200) ;
     int    btn_radius              = 10                      ;
     QColor btn_text_color          = QColor(0, 0, 0)         ;
     QColor btn_disabled_text_color = QColor(120, 120, 120)   ;
@@ -153,6 +160,11 @@ private:
     QColor statusBar_text_color = QColor(50, 50, 50, 255);
     int    statusBar_radius     = 7                      ;
     QColor statusBar_bg_color   = QColor(240,240,240,150);
+
+    QFont m_lineEdit_font;
+    QFont m_btn_font;
+    QFont m_header_font;
+    QFont m_statusBar_font;
 
     char my_sty_padding[4];
 

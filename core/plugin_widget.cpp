@@ -350,6 +350,7 @@ void Plugin_Root::click_call()
 }
 void Plugin_Root::update_plugin()
 {
+    if (has_been_closed) return;
     if (will_fully_remove) return;
     if (plugin_disabled) return;
     if (isV_2_0_0_Plugin())
@@ -728,11 +729,49 @@ void Plugin_Root::close_plugin(bool force_remove)
     {
         plugin_root_list->removeOne(this);
     }
+
+    // 三个 carrier(item/tips/popup) 是 Plugin_Root 主动 new 出来的, 但通过
+    // call_update_plugin_carrier() 的 setParent(desktop_parent) 或 take_in()
+    // (用户把它们拖进某个 Self_Carrier) 换过父, 已不再是 Plugin_Root 的
+    // Qt child, ~Plugin_Root 不会自动销毁它们.
+    //
+    // 若不在此处主动 delete:
+    //   - carrier 会成为孤儿(hide 状态但活在 widget 树中, 内存泄漏);
+    //   - 下次 save 时不在任何列表里(plugin_root_list 已 removeOne),
+    //     重启后消失, 表现为"假消失";
+    //   - 更严重: 若它们 parent 还在某 Self_Carrier 页里, 后续删页 /
+    //     删 Storage_Container 时 Self_Carrier::detach_attachments 会把
+    //     它们当普通 attachment detach 到 desktop, 用户会看到"已移除的
+    //     插件载体"重新冒出来(不响应逻辑, Plugin_Root 已死).
+    //
+    // 先置空指针, 防止其他成员函数(update_plugin / disable_plugin_update /
+    // save / set_now_page / etc.) 在 deleteLater 后访问悬空指针.
+    // 相应函数已在本批修改里加 has_been_closed 判断.
+    Plugin_Item_Widget *old_item = item_carrier;
+    Plugin_Widget *old_tips = tips_carrier;
+    Plugin_Widget *old_popup = popup_carrier;
+    item_carrier = nullptr;
+    tips_carrier = nullptr;
+    popup_carrier = nullptr;
+    if (old_item)
+    {
+        old_item->deleteLater();
+    }
+    if (old_tips)
+    {
+        old_tips->deleteLater();
+    }
+    if (old_popup)
+    {
+        old_popup->deleteLater();
+    }
+
     has_been_closed = true;
     this->deleteLater();
 }
 void Plugin_Root::set_now_page(int *m_now_page)
 {
+    if (has_been_closed) return;
     now_page = m_now_page;
     if (item_carrier != nullptr)  item_carrier->set_now_page(m_now_page);
     if (tips_carrier != nullptr)  tips_carrier->set_now_page(m_now_page);
@@ -741,6 +780,7 @@ void Plugin_Root::set_now_page(int *m_now_page)
 
 void Plugin_Root::set_desktop_number(int *m_desktop_number)
 {
+    if (has_been_closed) return;
     desktop_number = m_desktop_number;
     if (item_carrier != nullptr)  item_carrier->set_desktop_number(m_desktop_number);
     if (tips_carrier != nullptr)  tips_carrier->set_desktop_number(m_desktop_number);
@@ -749,6 +789,7 @@ void Plugin_Root::set_desktop_number(int *m_desktop_number)
 
 void Plugin_Root::set_basic_list(QList<QWidget *> *m_basic_list)
 {
+    if (has_been_closed) return;
     basic_list = m_basic_list;
     if (item_carrier != nullptr)  item_carrier->set_basic_list(m_basic_list);
     if (tips_carrier != nullptr)  tips_carrier->set_basic_list(m_basic_list);
@@ -764,6 +805,8 @@ QWidget *Plugin_Root::get_desktop_parent() const
 }
 void Plugin_Root::call_update_plugin_carrier()
 {
+    if (has_been_closed) return;
+    if (!item_carrier || !tips_carrier || !popup_carrier) return;
     item_carrier->setParent(desktop_parent);
     item_carrier->move(root_pos);
     tips_carrier->setParent(desktop_parent);
@@ -1044,9 +1087,9 @@ void Plugin_Root::save(QSettings *settings)
     if (tips_always_show != false) settings->setValue("tips_always_show", tips_always_show);
     if (plugin_disabled != false) settings->setValue("plugin_disabled", plugin_disabled);
     if (plugin_position != 0) settings->setValue("plugin_position", plugin_position);
-    item_carrier->P_save(settings, "item_");
-    tips_carrier->P_save(settings, "tips_");
-    popup_carrier->P_save(settings, "popup_");
+    if (item_carrier)  item_carrier->P_save(settings, "item_");
+    if (tips_carrier)  tips_carrier->P_save(settings, "tips_");
+    if (popup_carrier) popup_carrier->P_save(settings, "popup_");
 
     if (isV_2_0_0_Plugin())
     {
@@ -1093,6 +1136,7 @@ void Plugin_Root::load(QSettings *settings)
 }
 void Plugin_Root::disable_plugin_update()
 {
+    if (has_been_closed) return;
     if (will_fully_remove) return;
     if (isV_2_0_0_Plugin())
     {
@@ -1655,7 +1699,17 @@ void Plugin_Widget::plugin_carrier_sending_data(PluginsItemInterface * const ite
                 itemInter->pluginGetCarrierOffset(static_cast<PluginsItemInterface::Carrier_Type>(plugin_carrier_type), this->delta_x, this->delta_y);
                 itemInter->pluginGetCarrierRadius(static_cast<PluginsItemInterface::Carrier_Type>(plugin_carrier_type), this->background_radius);
                 itemInter->pluginGetCarrierSpacing(static_cast<PluginsItemInterface::Carrier_Type>(plugin_carrier_type), this->distance_width, this->distance_height);
-                itemInter->pluginGetCarrierQMenu(static_cast<PluginsItemInterface::Carrier_Type>(plugin_carrier_type), menu, carrier_action_sender);
+                // pluginGetCarrierQMenu 只应被调用一次: 插件会把 menu 缓存下来,
+                // 之后通过 carrier_action_sender 响应事件. 重复调用会让插件把
+                // 同一 submenu 反复 addMenu 到 carrier 菜单里, 导致 Qt 内部
+                // QWidget::insertAction 断言失败 (qFatal → abort).
+                // Plugin_Root::load 里 load_plugin / plugin_position_gui_update /
+                // update_plugin 三个入口都会走这里, 必须做一次性保护.
+                if (!m_carrier_qmenu_initialized)
+                {
+                    itemInter->pluginGetCarrierQMenu(static_cast<PluginsItemInterface::Carrier_Type>(plugin_carrier_type), menu, carrier_action_sender);
+                    m_carrier_qmenu_initialized = true;
+                }
                 itemInter->pluginGetShowCarrierCloseButton(static_cast<PluginsItemInterface::Carrier_Type>(plugin_carrier_type), show_close_button->isChecked());
             }
         }
@@ -1676,7 +1730,12 @@ void Plugin_Widget::plugin_carrier_sending_data(PluginsItemInterface_V_2_0_0 * c
                 itemInter->pluginGetCarrierOffset(static_cast<PluginsItemInterface_V_2_0_0::Carrier_Type>(plugin_carrier_type), this->delta_x, this->delta_y);
                 itemInter->pluginGetCarrierRadius(static_cast<PluginsItemInterface_V_2_0_0::Carrier_Type>(plugin_carrier_type), this->background_radius);
                 itemInter->pluginGetCarrierSpacing(static_cast<PluginsItemInterface_V_2_0_0::Carrier_Type>(plugin_carrier_type), this->distance_width, this->distance_height);
-                itemInter->pluginGetCarrierQMenu(static_cast<PluginsItemInterface_V_2_0_0::Carrier_Type>(plugin_carrier_type), menu, carrier_action_sender);
+                // pluginGetCarrierQMenu 只应被调用一次 (原因同 v1.2.3 重载).
+                if (!m_carrier_qmenu_initialized)
+                {
+                    itemInter->pluginGetCarrierQMenu(static_cast<PluginsItemInterface_V_2_0_0::Carrier_Type>(plugin_carrier_type), menu, carrier_action_sender);
+                    m_carrier_qmenu_initialized = true;
+                }
                 itemInter->pluginGetShowCarrierCloseButton(static_cast<PluginsItemInterface_V_2_0_0::Carrier_Type>(plugin_carrier_type), show_close_button->isChecked());
             }
         }

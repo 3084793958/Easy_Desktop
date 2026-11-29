@@ -153,7 +153,6 @@ private:
     void on_geometry_changed(Basic_Widget *widget,
                              const QRect &old_rect,
                              const QRect &new_rect);
-    void on_selected_changed(Basic_Widget *widget, bool selected);
     void on_z_changed(Basic_Widget *widget, int old_z, int new_z);
     void on_page_changed_internal(int old_page, int new_page);
     void update_mouse_suppress();
@@ -179,12 +178,12 @@ private:
     QSet<Basic_Widget *> m_suppressed;
     /// 被鼠标按下的控件
     QSet<Basic_Widget *> m_pressed_widgets;
-    /// 防止宿主自己的 setGeometry 递归通知
-    bool m_applying = false;
     /// 当前页缓存
     int m_last_page = 0;
     /// 容器尺寸缓存
     QSize m_last_container_size;
+    /// 当前被事件过滤的容器 QWidget（当前页的 page_widget）
+    QPointer<QWidget> m_filtered_container_widget;
     /// tick 定时器
     QTimer *m_tick_timer = nullptr;
     /// 鼠标空闲定时器

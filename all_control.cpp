@@ -1020,9 +1020,35 @@ void All_Control::update_style()
 
     if (app)
     {
-        QPalette pal = app->palette();
-        pal.setColor(QPalette::Highlight, highlight_color);
-        app->setPalette(pal);
+        // app->setPalette / app->setStyleSheet 会同步遍历所有 widget.
+        // 若此时存在 pending deleteLater 的 widget (例如关闭插件 /
+        // Storage_Container / Self_Carrier 时投递的), 或在之前某次删除
+        // 中状态不一致的 widget, 遍历会踩到 "半删除" 状态并崩在
+        // libQt5Widgets 内部.
+        //
+        // 修复: 把这两个 app 级别的操作延后到事件循环, 让 pending
+        // deleteLater 先执行完毕, 再重新 polish/palette.
+        // 同时对 toolTipStyleSheet 做缓存, 只在真正变化时才下发, 避免
+        // update_style 每次被调用都重算整个 widget 树的 stylesheet.
+        QColor hl = highlight_color;
+        QColor tip_text = MenuStyle::instance()->theme_text_color;
+        QColor tip_bg(255 - tip_text.red(),
+                      255 - tip_text.green(),
+                      255 - tip_text.blue(),
+                      255);
+        QTimer::singleShot(0, app, [hl, tip_text, tip_bg]()
+        {
+            QApplication *qapp = qobject_cast<QApplication *>(QCoreApplication::instance());
+            if (!qapp)
+            {
+                return;
+            }
+            QPalette pal = qapp->palette();
+            pal.setColor(QPalette::Highlight, hl);
+            pal.setColor(QPalette::ToolTipBase, tip_bg);
+            pal.setColor(QPalette::ToolTipText, tip_text);
+            qapp->setPalette(pal);
+        });
     }
 
     StyleUpdate_Sender::instance()->StyleUpdate();//用于通知一些不好传递的位置,更新highlight

@@ -19,7 +19,7 @@ Audio_Wave_Style_Dialog::Audio_Wave_Style_Dialog(QWidget *parent)
 }
 void Audio_Wave_Style_Dialog::initUI()
 {
-    setWindowTitle(tr("音频波形样式设置"));
+    setWindowTitle(tr("音频示波图样式设置"));
 
     QFormLayout *formLayout = new QFormLayout;
 

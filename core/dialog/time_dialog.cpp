@@ -58,9 +58,11 @@ void Time_Dialog::initUI()
     m_secondsSpin->setRange(0.0, kMaxMs / 1000.0);
     m_secondsSpin->setSingleStep(0.1);
     m_secondsSpin->setSuffix(QStringLiteral("s"));
+    m_secondsSpin->setFixedSize(150, 40);
 
     m_timeEdit = new QTimeEdit;
     m_timeEdit->setDisplayFormat("mm:ss.zzz");
+    m_timeEdit->setFixedSize(150, 40);
 
     m_inputStack = new QStackedWidget;
     m_inputStack->addWidget(m_secondsSpin);

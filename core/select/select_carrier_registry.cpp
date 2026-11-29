@@ -67,3 +67,9 @@ void Carrier_Registry::setDesktopPtr(Container *ptr)
         map.insert(-1, ptr);
     }
 }
+void Carrier_Registry::Reset()
+{
+    std::lock_guard<std::mutex> lock(m_mutex);
+    map.clear();   // 含 map[-1] 桌面指针，一并清掉
+    next_id = 0;   // 复位 id 分配，使新建载体的 id 重新与配置里的 current_carrier 对齐
+}

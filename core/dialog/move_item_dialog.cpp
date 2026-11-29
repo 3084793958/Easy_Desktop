@@ -33,6 +33,7 @@ void Move_Item_Dialog::initUI()
 
     m_targetSpin = new QSpinBox;
     m_targetSpin->setRange(0, 0);
+    m_targetSpin->setFixedSize(150, 40);
     m_targetLabel = new QLabel;
     formLayout->addRow(m_targetLabel, m_targetSpin);
 

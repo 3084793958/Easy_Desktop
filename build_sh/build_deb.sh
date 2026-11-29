@@ -26,6 +26,10 @@ set -e
 #   - empty 与 dtk 共用构建目录, empty 编译出的 .o 可被 dtk 复用;
 #     变体切换时仅重编受 USE_DTK 影响的文件。
 # ============================================================
+# 脚本位于 build_sh/, 工程根为其父目录, build 输出到 build_sh/build
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+SOURCE_DIR="$(dirname "$SCRIPT_DIR")"
+BUILD_ROOT="${SCRIPT_DIR}/build"
 
 BUILD_TARGET="empty"
 TARGET_ARCH="amd64"
@@ -130,9 +134,7 @@ build_windows() {
     [[ -f "$QT_PREFIX/mkspecs/modules/qt_lib_winextras.pri" ]] && HAVE_WINEXTRAS=1
 
     # 7. 准备构建目录
-    local SOURCE_DIR
-    SOURCE_DIR="$(pwd)"
-    local BUILD_DIR="$SOURCE_DIR/build/win/${WIN_ARCH}"
+    local BUILD_DIR="${BUILD_ROOT}/win/${WIN_ARCH}"
     local DEPLOY_DIR="$BUILD_DIR/deploy"
     rm -rf "$BUILD_DIR"
     mkdir -p "$BUILD_DIR" "$DEPLOY_DIR"
@@ -263,11 +265,10 @@ else
 fi
 
 PRO_FILE="Easy_Desktop.pro"
-VERSION="1.2.1-AKA-d26.10.17"
+VERSION="1.2.2-AKA-d26.11.29"
 MAINTAINER="3084793958 <3084793958@qq.com>"
-SOURCE_DIR="$(pwd)"
-OUTPUT_DIR="${SOURCE_DIR}/build/debs/${TARGET_ARCH}/${PLATFORM_SUFFIX}"
-RELEASE_DIR="${SOURCE_DIR}/build/releases/${TARGET_ARCH}"
+OUTPUT_DIR="${BUILD_ROOT}/debs/${TARGET_ARCH}/${PLATFORM_SUFFIX}"
+RELEASE_DIR="${BUILD_ROOT}/releases/${TARGET_ARCH}"
 mkdir -p "$OUTPUT_DIR" "$RELEASE_DIR"
 
 SUGGESTS="libx11-6, libxext6, libdbus-1-3, libqt5network5, libqt5svg5, \
@@ -414,9 +415,19 @@ LOG_FILE="/var/log/easy-desktop-optional-deps.log"
 
 cat > "$INSTALL_SCRIPT" <<INSTALL_EOF
 #!/bin/bash
-sleep 5
+# postinst 运行期间 dpkg 自身持有 /var/lib/dpkg/lock-frontend,
+# 直接起 apt-get 会因锁冲突失败。这里先轮询等待前台安装事务结束,
+# 再给 apt 自身加锁等待超时, 双保险。
+echo "\$(date '+%Y-%m-%d %H:%M:%S') 等待 apt/dpkg 锁释放..."
+for _ in \$(seq 1 300); do
+    if ! pgrep -x 'dpkg|apt|apt-get' > /dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+sleep 2
 echo "\$(date '+%Y-%m-%d %H:%M:%S') 开始安装 Easy_Desktop 可选依赖..."
-apt-get install -y $PKGS
+apt-get install -y -o DPkg::Lock::Timeout=300 $PKGS
 echo "\$(date '+%Y-%m-%d %H:%M:%S') 安装结束 (退出码: \$?)"
 INSTALL_EOF
 
@@ -451,7 +462,7 @@ POSTINST_EOF
 build_one() {
     local suffix=$1 use_dtk=$2
     local pkg_name="easy-desktop-${PLATFORM_SUFFIX}-${suffix}"
-    local build_dir="${SOURCE_DIR}/build/build_${TARGET_ARCH}_${PLATFORM_SUFFIX}"
+    local build_dir="${BUILD_ROOT}/build_${TARGET_ARCH}_${PLATFORM_SUFFIX}"
     local install_dir="${build_dir}/install_root"
 
     echo "=== 构建 $pkg_name (DTK=$use_dtk) ==="
@@ -510,10 +521,56 @@ build_one() {
     rm -rf "$install_dir"
     mkdir -p "$install_dir/usr/local/bin" \
              "$install_dir/usr/share/applications" \
+             "$install_dir/usr/share/bash-completion/completions" \
              "$install_dir/DEBIAN"
 
     cp Easy_Desktop "$install_dir/usr/local/bin/"
     cp Easy_Desktop "$RELEASE_DIR/Easy_Desktop_${TARGET_ARCH}_${PLATFORM_SUFFIX}_${suffix}"
+
+    # bash completion: 安装到 /usr/share/bash-completion/completions/Easy_Desktop
+    # 新开终端后即可对 Easy_Desktop 的命令行参数进行 Tab 补全。
+    cat > "$install_dir/usr/share/bash-completion/completions/Easy_Desktop" <<'COMPLETION_EOF'
+# Easy_Desktop bash completion
+_Easy_Desktop_completions()
+{
+    local cur prev opts
+    COMPREPLY=()
+    cur="${COMP_WORDS[COMP_CWORD]}"
+    prev="${COMP_WORDS[COMP_CWORD-1]}"
+
+    local opts="-h --help -version --version -config -C -translation -T \
+-workspace -WS -dbus_id -D_I -always_refresh -A_R -G -Geometry \
+-library_path -LP -class_size -CS -icon_theme -I_T -send_dbus -S_D"
+    local libs="Qt5Network Qt5Pdf Qt5Svg KF5WindowSystem libpulse libpulse-simple libasound \
+libcairo libarchive librsvg libglib dbus-1 X11 Xext Poppler \
+wayland-client libavformat libavcodec libavutil libswscale libswresample libavfilter"
+    local classes="QNetworkAccessManager QNetworkRequest QPdfDocument QPdfPageNavigation QSvgRenderer \
+poppler::image poppler::page_renderer"
+
+    case "${prev}" in
+        -library_path|-LP)
+            COMPREPLY=( $(compgen -W "${libs}" -- "${cur}") )
+            return 0
+            ;;
+        -class_size|-CS)
+            COMPREPLY=( $(compgen -W "${classes}" -- "${cur}") )
+            return 0
+            ;;
+        -config|-C|-translation|-T|-icon_theme|-I_T)
+            COMPREPLY=( $(compgen -f -- "${cur}") )
+            return 0
+            ;;
+    esac
+
+    if [[ "${cur}" == -* ]]; then
+        COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+        return 0
+    fi
+
+    COMPREPLY=( $(compgen -f -- "${cur}") )
+}
+complete -F _Easy_Desktop_completions Easy_Desktop
+COMPLETION_EOF
 
     cat > "$install_dir/usr/share/applications/easy-desktop.desktop" <<EOF
 [Desktop Entry]
@@ -545,6 +602,7 @@ Maintainer: $MAINTAINER
 Section: utils
 Priority: optional
 Depends: $depends
+Recommends: bash-completion
 Suggests: $SUGGESTS
 Conflicts: $conflicts
 Description: Easy Desktop - a desktop

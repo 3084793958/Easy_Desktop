@@ -374,7 +374,7 @@ void My_Program_Container::save(QSettings *settings)
 {
     Basic_Widget::save(settings);
     if (distance_width != 20) settings->setValue("distance_width", distance_width);
-    if (distance_height != 20) settings->setValue("distance_height", distance_height);
+    if (distance_height != 20) settings->setValue("distance_height", distance_height);//这里因为历史兼容问题,不能更改,等到非兼容版本再说吧
     if (delta_x != 0) settings->setValue("delta_x", delta_x);
     if (delta_y != 0) settings->setValue("delta_y", delta_y);
     if (target_radius != 20) settings->setValue("target_radius", target_radius);

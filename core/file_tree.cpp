@@ -17,6 +17,7 @@
 
 #include <QMessageBox>
 #include <QClipboard>
+#include <QHeaderView>
 
 #include "core/carrier_geometry/carrier_geometry_host.h"
 
@@ -67,6 +68,10 @@ File_Tree::File_Tree(QWidget *parent, bool m_use_TreeView)
     ,use_treeView(m_use_TreeView)
 {
     preview_file_widget = new Preview_File_Widget(parent, preview_file_action);
+    // 生命周期绑定: File_Tree 死, Preview_File_Widget 必须死.
+    // 同时告知容器: detach_attachments 时若 File_Tree 仍与 pfw 同页
+    // 则跳过 pfw(拥有者会跟着页一起销毁, pfw 随之).
+    preview_file_widget->set_attachment_owner(this);
 
     setAcceptDrops(true);
     treeView->setFileSystemModel(model);
@@ -74,6 +79,22 @@ File_Tree::File_Tree(QWidget *parent, bool m_use_TreeView)
     show();
     this->background_color = QColor(255,255,255,50);
     Update_Background();
+
+    // 自绘 QHeaderView: 用 My_Header_View 替换默认 header
+    {
+        My_Header_View *customHeader = new My_Header_View(
+            Qt::Horizontal,
+            treeView->treeView(),
+            &header_color,
+            &header_bg_color,
+            &first_color,
+            &second_color,
+            &select_color,
+            &hover_color,
+            &alternate_background_color,
+            &radius);
+        treeView->treeView()->setHeader(customHeader);
+    }
 
     setMenu();
 
@@ -96,17 +117,14 @@ File_Tree::File_Tree(QWidget *parent, bool m_use_TreeView)
     btnTreeView->setIcon(QIcon(":/base/tree.svg"));
     btnTableView->setIcon(QIcon(":/base/table.svg"));
 
-    QFont search_font = this->treeView->treeView()->font();
-    search_font.setPixelSize(15);
+    QFont default_ctrl_font = this->treeView->treeView()->font();
+    default_ctrl_font.setPixelSize(15);
+    m_lineEdit_font = default_ctrl_font;
+    m_btn_font = default_ctrl_font;
+    m_header_font = default_ctrl_font;
+    m_statusBar_font = default_ctrl_font;
 
-    btnUp                ->setFont(search_font);
-    btnBack              ->setFont(search_font);
-    btnForward           ->setFont(search_font);
-    search_edit          ->setFont(search_font);
-    deeply_search_button ->setFont(search_font);
-    flat_search_button   ->setFont(search_font);
-    treeView->treeView()->header()->setFont(search_font);
-    treeView->set_statusBar_font(this->treeView->treeView()->font());
+    apply_fonts();
 
     update_stylesheet();
 
@@ -475,7 +493,12 @@ void File_Tree::setMenu()
     tree_setting->addSeparator();
 
     tree_setting->addAction(set_icon_size_action);
-    tree_setting->addAction(set_font_action);
+    set_font_menu->addAction(set_view_font_action);
+    set_font_menu->addAction(set_lineEdit_font_action);
+    set_font_menu->addAction(set_btn_font_action);
+    set_font_menu->addAction(set_header_font_action);
+    set_font_menu->addAction(set_statusBar_font_action);
+    tree_setting->addMenu(set_font_menu);
     tree_setting->addAction(set_style_menu);
 
     menu->addMenu(tree_setting);
@@ -964,6 +987,10 @@ void File_Tree::updateNavButtons()
 }
 void File_Tree::first_set_preview_pos()
 {
+    if (preview_file_widget == nullptr)
+    {
+        return;
+    }
     preview_file_widget->move(this->pos());
     preview_file_widget->setParent(this->parentWidget());
     preview_file_widget->set_now_page(now_page);
@@ -1020,6 +1047,14 @@ void File_Tree::update_stylesheet()
 
     set_tree_view_style();
     treeView->updateStatusBar_style();
+    if (treeView != nullptr && treeView->treeView() != nullptr)
+    {
+        QHeaderView *header = treeView->treeView()->header();
+        if (header != nullptr)
+        {
+            header->update();
+        }
+    }
 }
 void File_Tree::set_tree_view_style()
 {
@@ -1051,6 +1086,11 @@ File_Tree::~File_Tree()
     }
     if (preview_file_widget)
     {
+        // 生命周期绑定: File_Tree 死, Preview_File_Widget 必须死.
+        // 无论 pfw 当前在何处(同一页 / 已被 detach 到别处), 都要跟着
+        // File_Tree 一起销毁.
+        // QPointer 保护: 若 pfw 已先于 File_Tree 被删除, 此处 operator bool
+        // 会返回 false, 自动跳过.
         preview_file_widget->deleteLater();
         preview_file_widget = nullptr;
     }
@@ -1631,6 +1671,14 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
         }
         if (preview_file_action->isChecked())
         {
+            if (preview_file_widget->parentWidget() == nullptr)
+            {
+                preview_file_widget->reattach_to_container();
+            }
+            if (preview_file_widget->parentWidget() == nullptr)
+            {
+                preview_file_widget->setParent(this->parentWidget());
+            }
             preview_file_widget->show();
             preview_file_widget->raise();
             if (treeView->selectionModel())
@@ -2043,26 +2091,51 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
             }, nullptr);
         }
     }
-    else if (know_what == set_font_action)
+    else if (know_what == set_view_font_action)
     {
-        QFont m_font = treeView->treeView()->font();
-        Double_Font_Dialog::showDialog(this, m_font, [this](QFont font)
+        QFont f = treeView->treeView()->font();
+        Double_Font_Dialog::showDialog(nullptr, f, [this](QFont font)
         {
             treeView->treeView()->setFont(font);
             treeView->tableView()->setFont(font);
-
-            font.setPixelSize(15);
-
-            btnUp                ->setFont(font);
-            btnBack              ->setFont(font);
-            btnForward           ->setFont(font);
-            search_edit          ->setFont(font);
-            deeply_search_button ->setFont(font);
-            flat_search_button   ->setFont(font);
-            treeView->treeView()->header()->setFont(font);
-            treeView->set_statusBar_font(font);
-
+            apply_fonts();
             set_tree_view_style();
+        }, nullptr);
+    }
+    else if (know_what == set_lineEdit_font_action)
+    {
+        QFont f = m_lineEdit_font;
+        Double_Font_Dialog::showDialog(nullptr, f, [this](QFont new_font)
+        {
+            m_lineEdit_font = new_font;
+            apply_fonts();
+        }, nullptr);
+    }
+    else if (know_what == set_btn_font_action)
+    {
+        QFont f = m_btn_font;
+        Double_Font_Dialog::showDialog(nullptr, f, [this](QFont new_font)
+        {
+            m_btn_font = new_font;
+            apply_fonts();
+        }, nullptr);
+    }
+    else if (know_what == set_header_font_action)
+    {
+        QFont f = m_header_font;
+        Double_Font_Dialog::showDialog(nullptr, f, [this](QFont new_font)
+        {
+            m_header_font = new_font;
+            apply_fonts();
+        }, nullptr);
+    }
+    else if (know_what == set_statusBar_font_action)
+    {
+        QFont f = m_statusBar_font;
+        Double_Font_Dialog::showDialog(nullptr, f, [this](QFont new_font)
+        {
+            m_statusBar_font = new_font;
+            apply_fonts();
         }, nullptr);
     }
     else if (know_what == set_style_menu)
@@ -2075,6 +2148,7 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
                                            , second_color
                                            , selected_text_color
                                            , header_color
+                                           , header_bg_color
                                            , btn_radius
                                            , btn_text_color
                                            , btn_disabled_text_color
@@ -2096,6 +2170,7 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
                                            ,QColor m_second_color
                                            ,QColor m_selected_text_color
                                            ,QColor m_header_color
+                                           ,QColor m_header_bg_color
                                            ,int    m_btn_radius
                                            ,QColor m_btn_text_color
                                            ,QColor m_btn_disabled_text_color
@@ -2118,6 +2193,7 @@ void File_Tree::contextMenuEvent(QContextMenuEvent *event)
             second_color                   = m_second_color             ;
             selected_text_color            = m_selected_text_color      ;
             header_color                   = m_header_color             ;
+            header_bg_color                = m_header_bg_color          ;
             btn_radius                     = m_btn_radius               ;
             btn_text_color                 = m_btn_text_color           ;
             btn_disabled_text_color        = m_btn_disabled_text_color  ;
@@ -2350,6 +2426,10 @@ void File_Tree::save(QSettings *settings)
     settings->setValue("grid_height", treeView->tableView()->gridSize().height());
 
     settings->setValue("text_font", treeView->treeView()->font());
+    settings->setValue("lineEdit_font", m_lineEdit_font);
+    settings->setValue("btn_font", m_btn_font);
+    settings->setValue("header_font", m_header_font);
+    settings->setValue("statusBar_font", m_statusBar_font);
 
     if (single_press_mode_action->isChecked() != false) settings->setValue("single_press_mode", single_press_mode_action->isChecked());
     if (show_hidden_action->isChecked() != false) settings->setValue("show_hidden_action", show_hidden_action->isChecked());
@@ -2367,6 +2447,7 @@ void File_Tree::save(QSettings *settings)
     if (second_color            .rgba() != QColor(60, 60, 60)      .rgba()) settings->setValue("tree_view_STY_second_color", second_color            .rgba());
     if (selected_text_color     .rgba() != QColor(255, 255, 255)   .rgba()) settings->setValue("tree_view_STY_selected_text_color", selected_text_color     .rgba());
     if (header_color            .rgba() != QColor(230, 230, 230)   .rgba()) settings->setValue("tree_view_STY_header_color", header_color            .rgba());
+    if (header_bg_color         .rgba() != QColor(60, 60, 60, 200) .rgba()) settings->setValue("tree_view_STY_header_bg_color", header_bg_color         .rgba());
     if (btn_radius != 10) settings->setValue("tree_view_STY_btn_radius", btn_radius);
     if (btn_text_color          .rgba() != QColor(0, 0, 0)         .rgba()) settings->setValue("tree_view_STY_btn_text_color", btn_text_color          .rgba());
     if (btn_disabled_text_color .rgba() != QColor(120, 120, 120)   .rgba()) settings->setValue("tree_view_STY_btn_disabled_text_color", btn_disabled_text_color .rgba());
@@ -2433,16 +2514,12 @@ void File_Tree::load(QSettings *settings)
     treeView->treeView()->setFont(s_font);
     treeView->tableView()->setFont(s_font);
 
-    s_font.setPixelSize(15);
-
-    btnUp                ->setFont(s_font);
-    btnBack              ->setFont(s_font);
-    btnForward           ->setFont(s_font);
-    search_edit          ->setFont(s_font);
-    deeply_search_button ->setFont(s_font);
-    flat_search_button   ->setFont(s_font);
-    treeView->treeView()->header()->setFont(s_font);
-    treeView->set_statusBar_font(s_font);
+    QFont default_ctrl_font = s_font;
+    default_ctrl_font.setPixelSize(15);
+    m_lineEdit_font = settings->value("lineEdit_font", default_ctrl_font).value<QFont>();
+    m_btn_font = settings->value("btn_font", default_ctrl_font).value<QFont>();
+    m_header_font = settings->value("header_font", default_ctrl_font).value<QFont>();
+    m_statusBar_font = settings->value("statusBar_font", default_ctrl_font).value<QFont>();
 
 
     bool single_press_mode = settings->value("single_press_mode", false).toBool();
@@ -2507,6 +2584,7 @@ void File_Tree::load(QSettings *settings)
     second_color                   = QColor::fromRgba(settings->value("tree_view_STY_second_color"            , QColor(60, 60, 60)      .rgba())     .toUInt());
     selected_text_color            = QColor::fromRgba(settings->value("tree_view_STY_selected_text_color"     , QColor(255, 255, 255)   .rgba())     .toUInt());
     header_color                   = QColor::fromRgba(settings->value("tree_view_STY_header_color"            , QColor(230, 230, 230)   .rgba())     .toUInt());
+    header_bg_color                = QColor::fromRgba(settings->value("tree_view_STY_header_bg_color"         , QColor(60, 60, 60, 200) .rgba())     .toUInt());
     btn_radius                     =                  settings->value("tree_view_STY_btn_radius"              , 10                             )     .toInt();
     btn_text_color                 = QColor::fromRgba(settings->value("tree_view_STY_btn_text_color"          , QColor(0, 0, 0)         .rgba())     .toUInt());
     btn_disabled_text_color        = QColor::fromRgba(settings->value("tree_view_STY_btn_disabled_text_color" , QColor(120, 120, 120)   .rgba())     .toUInt());
@@ -2525,12 +2603,22 @@ void File_Tree::load(QSettings *settings)
 
     update_stylesheet();
 
+    apply_fonts();
+
     treeView->p_load(settings);
     m_dialog->p_load_no_text(settings, use_treeView ? "file_tree_dialog_" : "file_table_dialog_");
-    first_set_preview_pos();
     preview_file_action->setChecked(settings->value("preview_file_action", false).toBool());
+    
+    preview_file_widget->set_now_page(now_page);
+    preview_file_widget->set_desktop_number(desktop_number);
+    preview_file_widget->set_basic_list(basic_list);
+    
+    // 如果当前 parent 为空，或者已经在别的窗口里，重新找地方附着
+    if (preview_file_widget->parentWidget() == nullptr)
+    {
+        preview_file_widget->setParent(this->parentWidget());
+    }
     preview_file_widget->load(settings, use_treeView ? "file_tree_preview_" : "file_table_preview_");
-    preview_file_widget->setVisible(preview_file_action->isChecked());
     preview_file_widget->updatePreview({}, root_path, true);
 
     treeView->updateStatusBar();
@@ -2544,6 +2632,78 @@ void File_Tree::load(QSettings *settings)
     m_history << current;
     m_historyIndex = 0;
     updateNavButtons();
+
+    treeView->treeView()->setHeaderHidden(false);
+}
+void File_Tree::apply_fonts()
+{
+    btnUp->setFont(m_btn_font);
+    btnBack->setFont(m_btn_font);
+    btnForward->setFont(m_btn_font);
+    search_edit->setFont(m_lineEdit_font);
+    deeply_search_button->setFont(m_btn_font);
+    flat_search_button->setFont(m_btn_font);
+    treeView->treeView()->header()->setFont(m_header_font);
+    treeView->set_statusBar_font(m_statusBar_font);
+    treeView->treeView()->setHeaderHidden(false);
+    treeView->treeView()->header()->updateGeometry();
+}
+void File_Tree::layout_widgets()
+{
+    QSize size = get_self()->size();
+    carrier_widget->resize(size - QSize(20, 20));
+    const int top = 5;
+    const int height = 40;
+    const int spacing = 5;
+    int x = 0;
+
+    btnUp->setGeometry(x, top, 40, height);
+    x += 40 + spacing;
+    btnBack->setGeometry(x, top, 40, height);
+    x += 40 + spacing;
+    btnForward->setGeometry(x, top, 40, height);
+    x += 40 + spacing;
+
+    int rightWidth = 70 + spacing + 70 + spacing + 40 + spacing + 40;
+    int rightX = carrier_widget->width() - rightWidth;
+
+    flat_search_button->setGeometry(rightX, top, 70, height);
+    rightX += 70 + spacing;
+    deeply_search_button->setGeometry(rightX, top, 70, height);
+    rightX += 70 + spacing;
+    btnTreeView->setGeometry(rightX, top, 40, height);
+    rightX += 40 + spacing;
+    btnTableView->setGeometry(rightX, top, 40, height);
+
+    int searchLeft = x;
+    int searchRight = flat_search_button->x() - spacing;
+    search_edit->setGeometry(searchLeft, top, searchRight - searchLeft, height);
+
+    // treeView 是 carrier_widget 的子控件: 按 carrier 实际宽高满铺, 顶部让出工具栏
+    const int tree_top = 50;
+    treeView->setGeometry(0, tree_top,
+                          carrier_widget->width(),
+                          qMax(0, carrier_widget->height() - tree_top));
+
+    int lastCol = treeView->treeView()->header()->count() - 1;
+    if (lastCol > 0)
+    {
+        int usedWidth = 0;
+        for (int i = 0; i < lastCol; ++i)
+        {
+            usedWidth += treeView->treeView()->header()->sectionSize(i);
+        }
+        int remain = treeView->treeView()->viewport()->width() - usedWidth;
+        if (remain > 0)
+        {
+            treeView->treeView()->header()->resizeSection(lastCol, remain);
+        }
+    }
+}
+void File_Tree::resizeEvent(QResizeEvent *event)
+{
+    Basic_Widget::resizeEvent(event);
+    layout_widgets();
 }
 bool File_Tree::is_TreeView()
 {

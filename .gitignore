@@ -1,2 +1,4 @@
 build/
+build_sh/build/
+build_sh/make_all_amd64_appimage.sh
 Easy_Desktop.pro.user

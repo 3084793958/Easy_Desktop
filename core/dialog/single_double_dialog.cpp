@@ -20,9 +20,9 @@ Single_Double_Dialog::Single_Double_Dialog(QWidget *parent, raw_stringlist m_sav
 void Single_Double_Dialog::initUI()
 {
     QFormLayout *formLayout = new QFormLayout;
-
     m_xNumSpin = new QDoubleSpinBox;
     m_xNumSpin->setDecimals(3);
+    m_xNumSpin->setFixedSize(150, 40);
     m_xLabel = new QLabel;
     formLayout->addRow(m_xLabel, m_xNumSpin);
 

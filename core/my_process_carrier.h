@@ -60,6 +60,8 @@ public:
     void Update_Color_style();
     void save(QSettings *settings);
     void load(QSettings *settings);
+signals:
+    void pageChanged(int delta_page);
 private:
     int *Desktop_NUmber;
     int *now_page;

@@ -65,6 +65,7 @@ void LibraryLoad_Dialog::initUI(const QStringList &paths, const QList<size_t> &s
     {
         QLabel *label = new QLabel(kPathNames[i], this);
         QLineEdit *edit = new QLineEdit(paths.value(i, QString()), this);
+        edit->setFixedWidth(400);
         m_pathLayout->addWidget(label, i, 0);
         m_pathLayout->addWidget(edit, i, 1);
         m_pathEditors.append({label, edit});
@@ -80,6 +81,7 @@ void LibraryLoad_Dialog::initUI(const QStringList &paths, const QList<size_t> &s
         QSpinBox *spin = new QSpinBox(this);
         spin->setRange(0, 9999);
         spin->setValue(static_cast<int>(sizes.value(i, 0)));
+        spin->setFixedSize(150, 40);
         m_sizeLayout->addWidget(label, i, 0);
         m_sizeLayout->addWidget(spin, i, 1);
         m_sizeEditors.append({label, spin});

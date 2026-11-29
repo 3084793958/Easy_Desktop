@@ -1,10 +1,13 @@
 #include "process_widget.h"
 #include "core/select/select_sender.h"
+#include "core/select/select_carrier_registry.h"
 #include <QDir>
+#include <QCursor>
 #include <QMouseEvent>
 #include <QFileDialog>
 #include <QMessageBox>
 #include "core/dialog/double_font_dialog.h"
+#include "core/dialog/three_color_widget_appearance_dialog.h"
 #include <QColorDialog>
 #include "core/dialog/single_int_dialog.h"
 #include "core/dialog/three_color_dialog.h"
@@ -73,6 +76,41 @@ void Process_Widget::background_changed()
     {
         Carrier->setStyleSheet(QString("background:rgba(%1,%2,%3,%4);border-radius: %5px %5px;").arg(basic_color.red()).arg(basic_color.green()).arg(basic_color.blue()).arg(basic_color.alpha()).arg(background_radius));
     }
+}
+void Process_Widget::open_appearance_dialog()
+{
+    int radius = background_radius;
+    QColor basic = basic_color;
+    QColor press = press_color;
+    QColor hover = hover_color;
+    bool show_close = show_close_button->isChecked();
+    int close_pos = static_cast<int>(close_button_pos);
+    bool show_select = show_select_button->isChecked();
+    int select_pos = static_cast<int>(select_button_pos);
+
+    Three_Color_Widget_Appearance_Dialog::showDialog(
+        nullptr,
+        radius, basic, press, hover, show_close, close_pos, show_select, select_pos,
+        [this](int r, QColor bc, QColor pc, QColor hc, bool sc, int cp, bool ss, int sp)
+        {
+            background_radius = r;
+            basic_color = bc;
+            press_color = pc;
+            hover_color = hc;
+            show_close_button->setChecked(sc);
+            close_button->setVisible(sc);
+            close_button_pos = static_cast<Button_Pos>(cp);
+            show_select_button->setChecked(ss);
+            if (!ss)
+            {
+                select_tags = false;
+                select_button->setVisible(false);
+            }
+            select_button_pos = static_cast<Button_Pos>(sp);
+            update_close_button_pos();
+            background_changed();
+        },
+        nullptr);
 }
 void Process_Widget::on_image_set_by_user()
 {}
@@ -528,13 +566,73 @@ void Process_Widget::context_solution(QAction *know_what)
     }
     else if (know_what == break_out)
     {
+        // 统一走 take_in / take_out。批量行为通过选中集自然获得。
+        // 若当前不在容器内且鼠标下没有可移入的容器, 退回原有的"载入按钮"流程,
+        // 保证用户在 desktop 空白处右键仍能标记后续要移入的按钮。
+        QPoint gp = QCursor::pos();
         if (in_carrier)
         {
-            emit move_To_Desktop_Sig();
+            QList<Basic_Widget *> selected = Select_Sender::instance()->Get_Selected_List();
+            QList<Basic_Widget *> targets;
+            if (selected.contains(this))
+            {
+                targets = selected;
+            }
+            else
+            {
+                targets.append(this);
+            }
+            for (Basic_Widget *w : targets)
+            {
+                if (w == nullptr)
+                {
+                    continue;
+                }
+                if (!w->in_carrier)
+                {
+                    continue;
+                }
+                Container *cur = Carrier_Registry::instance()->Get(w->current_carrier);
+                if (cur != nullptr)
+                {
+                    cur->take_out(w);
+                }
+            }
         }
         else
         {
-            emit set_to_Carrier_Sig();
+            Container *target = find_target_carrier(this, gp);
+            bool target_ok = (target != nullptr) && (target->container_id() >= 0);
+            if (target_ok)
+            {
+                QList<Basic_Widget *> selected = Select_Sender::instance()->Get_Selected_List();
+                QList<Basic_Widget *> targets;
+                if (selected.contains(this))
+                {
+                    targets = selected;
+                }
+                else
+                {
+                    targets.append(this);
+                }
+                int target_id = target->container_id();
+                for (Basic_Widget *w : targets)
+                {
+                    if (w == nullptr)
+                    {
+                        continue;
+                    }
+                    if (w->current_carrier == target_id)
+                    {
+                        continue;
+                    }
+                    target->take_in(w, gp);
+                }
+            }
+            else
+            {
+                emit set_to_Carrier_Sig();
+            }
         }
     }
     else if (know_what == clean_break_out)
@@ -693,6 +791,11 @@ void Process_Widget::load(QSettings *settings)
     background_changed();
     m_text_dialog->p_load_no_text(settings, "Process_Widget_");
     Basic_Widget::load(settings);
+
+    if (in_carrier)
+    {
+        current_carrier = carrier_index;//Deepseek在干什么!(这里当时应该是是deepseek写的)
+    }
 }
 void Process_Widget::loadRemoteImage(const QString &url)
 {

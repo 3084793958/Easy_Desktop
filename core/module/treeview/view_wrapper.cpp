@@ -8,6 +8,7 @@
 #include <QtConcurrent/QtConcurrent>
 #include <QDirIterator>
 #include "core/module/treeview/basic_my_proxymodel.h"
+#include <QResizeEvent>
 
 View_Wrapper *View_Wrapper::catch_ptr = nullptr;
 
@@ -574,7 +575,6 @@ void View_Wrapper::updateStatusBar_style()
 }
 void View_Wrapper::set_statusBar_font(QFont font)
 {
-    font.setPixelSize(15);
     statusLabel->setFont(font);
 }
 void View_Wrapper::updateStatusBar()
@@ -858,6 +858,11 @@ bool View_Wrapper::eventFilter(QObject *watched, QEvent *event)
         }
     }
     return QWidget::eventFilter(watched, event);
+}
+void View_Wrapper::resizeEvent(QResizeEvent *event)
+{
+    this->treeView()->resize(event->size());
+    this->tableView()->resize(event->size());
 }
 
 void View_Wrapper::forwardClicked(const QModelIndex &index)

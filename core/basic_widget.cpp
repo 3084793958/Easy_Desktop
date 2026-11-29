@@ -2,14 +2,17 @@
 #include "core/select/select_sender.h"
 #include "core/select/select_container.h"
 #include "core/select/select_carrier_registry.h"
+#include "core/dialog/basic_widget_appearance_dialog.h"
 #include "core/dialog/two_int_dialog.h"
 #include "core/dialog/single_int_dialog.h"
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QColorDialog>
 #include <QApplication>
+#include <QToolTip>
 
 #include "core/carrier_geometry/carrier_geometry_host.h"
+#include "core/select/select_carrier_registry.h"
 #include <algorithm>
 #include <QTimer>
 
@@ -18,9 +21,10 @@ Basic_Widget::Basic_Widget(QWidget *parent)
 {
     setParent(parent);
     basic_control->addAction(move_to_page_action);
-    basic_control->addAction(set_background_radius);
-    basic_control->addAction(set_background_color);
-    basic_control->addAction(show_close_button);
+    basic_control->addAction(appearance_action);
+
+    // close_button_pos_menu / select_button_pos_menu 以及它们的子 QAction 仍被保留,
+    // 以兼容 basic_action_func 与外部引用, 但不再直接挂到 basic_control 菜单。
     close_button_pos_top_left->setCheckable(true);
     close_button_pos_top_left->setChecked(false);
     close_button_pos_menu->addAction(close_button_pos_top_left);
@@ -33,9 +37,7 @@ Basic_Widget::Basic_Widget(QWidget *parent)
     close_button_pos_bottom_right->setCheckable(true);
     close_button_pos_bottom_right->setChecked(false);
     close_button_pos_menu->addAction(close_button_pos_bottom_right);
-    basic_control->addMenu(close_button_pos_menu);
 
-    basic_control->addAction(show_select_button);
     show_select_button->setCheckable(true);
     show_select_button->setChecked(true);
     select_button_pos_top_left->setCheckable(true);
@@ -50,7 +52,6 @@ Basic_Widget::Basic_Widget(QWidget *parent)
     select_button_pos_bottom_right->setCheckable(true);
     select_button_pos_bottom_right->setChecked(false);
     select_button_pos_menu->addAction(select_button_pos_bottom_right);
-    basic_control->addMenu(select_button_pos_menu);
 
     basic_control->addAction(set_pos_action);
     basic_control->addAction(set_size_action);
@@ -172,8 +173,77 @@ void Basic_Widget::setGeometry(QRect rect)
     QWidget::setGeometry(rect);
     emit size_changed(background->size());
 }
+void Basic_Widget::reattach_to_container()
+{
+    if (parentWidget() != nullptr)
+    {
+        return;
+    }
+    if (is_attachment)
+    {
+        if (current_carrier >= 0)
+        {
+            Container *c = Carrier_Registry::instance()->Get(current_carrier);
+            if (c != nullptr)
+            {
+                QWidget *target_page = c->container_widget();
+                if (target_page != nullptr && target_page != this)
+                {
+                    this->setParent(target_page);
+                    c->rebind_widget_context(this);
+                    return;
+                }
+            }
+        }
+        if (basic_list != nullptr && now_page != nullptr)
+        {
+            int p = *now_page;
+            if (p >= 0 && p < basic_list->count())
+            {
+                QWidget *target_page = basic_list->at(p);
+                if (target_page != nullptr && target_page != this)
+                {
+                    this->setParent(target_page);
+                    return;
+                }
+            }
+        }
+    }
+}
+bool Basic_Widget::event(QEvent *event)
+{
+    if (event->type() == QEvent::ParentAboutToChange)
+    {
+        if (m_parent_destroyed_conn)
+        {
+            disconnect(m_parent_destroyed_conn);
+            m_parent_destroyed_conn = QMetaObject::Connection();
+        }
+    }
+    else if (event->type() == QEvent::ParentChange)
+    {
+        if (is_attachment)
+        {
+            if (m_parent_destroyed_conn)
+            {
+                disconnect(m_parent_destroyed_conn);
+                m_parent_destroyed_conn = QMetaObject::Connection();
+            }
+            if (parent() != nullptr)
+            {
+                m_parent_destroyed_conn = connect(parent(), &QObject::destroyed, this, [this]()
+                {
+                    this->setParent(nullptr);
+                    this->hide();
+                });
+            }
+        }
+    }
+    return QWidget::event(event);
+}
 void Basic_Widget::mousePressEvent(QMouseEvent *event)
 {
+    clear_drag_tip();
     raise();
     close_button->raise();
     if (close_button->isVisible() && close_button->geometry().contains(event->pos()))
@@ -227,6 +297,7 @@ void Basic_Widget::mouseReleaseEvent(QMouseEvent *event)
             shift_dragging = false;
             resolve_shift_drop(event->globalPos());
         }
+        clear_drag_tip();
     }
 }
 void Basic_Widget::mouseMoveEvent(QMouseEvent *event)
@@ -250,6 +321,7 @@ void Basic_Widget::mouseMoveEvent(QMouseEvent *event)
 
         if (shift_dragging)
         {
+            clear_drag_tip();
             Container *target = find_target_carrier(this, event->globalPos());
 
             // 命中载体若是被拖动项之一, 视为无目标
@@ -283,6 +355,7 @@ void Basic_Widget::mouseMoveEvent(QMouseEvent *event)
         else
         {
             setCursor(Qt::CursorShape::SizeAllCursor);
+            update_drag_tip(event->globalPos());
         }
     }
     else
@@ -691,6 +764,74 @@ bool Basic_Widget::ask_batch_apply(const QString &operation_name)
         tr("是否对其它选中的窗口执行 [%1] ?").arg(operation_name));
     return ans == QMessageBox::Yes;
 }
+bool Basic_Widget::can_take_in_here(Container *target) const
+{
+    if (target == nullptr)
+    {
+        return false;
+    }
+    return target->container_id() != current_carrier;
+}
+bool Basic_Widget::can_take_out_here() const
+{
+    return in_carrier;
+}
+void Basic_Widget::update_drag_tip(const QPoint &global_pos)
+{
+    Container *target = find_target_carrier(this, global_pos);
+    bool can_in = (target != nullptr) && can_take_in_here(target);
+    bool can_out = false;
+    if (in_carrier && can_take_out_here())
+    {
+        Container *cur = Carrier_Registry::instance()->Get(current_carrier);
+        if (cur != nullptr)
+        {
+            QWidget *cw = cur->container_widget();
+            if (cw != nullptr)
+            {
+                QPoint local = cw->mapFromGlobal(global_pos);
+                can_out = !cw->rect().contains(local);
+            }
+            else
+            {
+                can_out = true;
+            }
+        }
+        else
+        {
+            can_out = true;
+        }
+    }
+    QString tip;
+    if (can_in && can_out)
+    {
+        tip = tr("按下 Shift 可移入/脱离");
+    }
+    else if (can_in)
+    {
+        tip = tr("按下 Shift 可移入");
+    }
+    else if (can_out)
+    {
+        tip = tr("按下 Shift 可脱离");
+    }
+    if (tip.isEmpty())
+    {
+        clear_drag_tip();
+        return;
+    }
+    QToolTip::showText(global_pos, tip, this);
+    m_drag_tip_visible = true;
+}
+void Basic_Widget::clear_drag_tip()
+{
+    if (!m_drag_tip_visible)
+    {
+        return;
+    }
+    QToolTip::hideText();
+    m_drag_tip_visible = false;
+}
 void Basic_Widget::sig_mousePressEvent(QMouseEvent *event)
 {
     raise();
@@ -806,6 +947,10 @@ void Basic_Widget::sig_showInfo()
 {}
 void Basic_Widget::sig_openInTerminal()
 {}
+Basic_Widget *Basic_Widget::attachment_owner() const
+{
+    return nullptr;
+}
 Towards Basic_Widget::get_towards(QPoint point, QRect rect)
 {
     Towards result = Towards::No;
@@ -906,13 +1051,48 @@ void Basic_Widget::basic_context(QMenu *menu)
 {
     menu->addMenu(basic_control);
 }
+void Basic_Widget::open_appearance_dialog()
+{
+    int radius = background_radius;
+    QColor bg = background_color;
+    bool show_close = show_close_button->isChecked();
+    int close_pos = static_cast<int>(close_button_pos);
+    bool show_select = show_select_button->isChecked();
+    int select_pos = static_cast<int>(select_button_pos);
+
+    Basic_Widget_Appearance_Dialog::showDialog(
+        nullptr,
+        radius, bg, show_close, close_pos, show_select, select_pos,
+        [this](int r, QColor c, bool sc, int cp, bool ss, int sp)
+        {
+            background_radius = r;
+            background_color = c;
+            show_close_button->setChecked(sc);
+            close_button->setVisible(sc);
+            close_button_pos = static_cast<Button_Pos>(cp);
+            show_select_button->setChecked(ss);
+            if (!ss)
+            {
+                select_tags = false;
+                select_button->setVisible(false);
+            }
+            select_button_pos = static_cast<Button_Pos>(sp);
+            update_close_button_pos();
+            Update_Background();
+        },
+        nullptr);
+}
 void Basic_Widget::basic_action_func(QAction *action)
 {
     if (action == nullptr)
     {
         return;
     }
-    if (action == move_to_page_action)
+    if (action == appearance_action)
+    {
+        open_appearance_dialog();
+    }
+    else if (action == move_to_page_action)
     {
         Single_Int_Dialog::showDialog(nullptr, {"获取数值", "获取移动到桌数:\n(人类索引,非计算机索引)", "移动到桌数:", staticMetaObject.className()},
                                             {tr("获取数值"), tr("获取移动到桌数:\n(人类索引,非计算机索引)"), tr("移动到桌数:")},
@@ -1163,12 +1343,26 @@ void Basic_Widget::save(QSettings *settings, QString Token)
     if (static_cast<int>(select_button_pos) != 0) settings->setValue(Token + "select_button_pos", static_cast<int>(select_button_pos));
     if (in_carrier != false) settings->setValue(Token + "in_carrier", in_carrier);
     if (current_carrier != -1) settings->setValue(Token + "current_carrier", current_carrier);
+    
+    if (in_carrier && current_carrier >= 0)
+    {
+        Container *c = Carrier_Registry::instance()->Get(current_carrier);
+        if (c)
+        {
+            int c_page = c->widget_page(this);
+            if (c_page >= 0)
+            {
+                settings->setValue(Token + "carrier_page", c_page);
+            }
+        }
+    }
 
     if (m_z_index != 0) settings->setValue(Token + "z_index", m_z_index);
 }
 void Basic_Widget::load(QSettings *settings, QString Token)
 {
-    this->move(settings->value(Token + "pos", pos()).toPoint());
+    // 先读位置/尺寸并 resize（会触发 size_changed，但 parent 相关逻辑稍后再处理）
+    QPoint saved_pos = settings->value(Token + "pos", pos()).toPoint();
     this->resize(settings->value(Token + "size", size()).toSize());
     bool show_close_button_bool = settings->value(Token + "show_close", true).toBool();
     show_close_button->setChecked(show_close_button_bool);
@@ -1189,8 +1383,14 @@ void Basic_Widget::load(QSettings *settings, QString Token)
             }
         }
     }
+    // 先读载体相关状态，再决定是否 setParent 回桌面页：
+    // 若控件本就在某个载体里 (in_carrier=true)，不在这里强行塞回桌面页，
+    // 交给 Desktop_Main::load 阶段的 restore_carrier 统一处理，避免 parent 被两次切换导致位置错乱。
+    in_carrier = settings->value(Token + "in_carrier", false).toBool();
+    current_carrier = settings->value(Token + "current_carrier", -1).toInt();
+    saved_carrier_page = settings->value(Token + "carrier_page", -1).toInt();
     int res = settings->value(Token + "in_page", save_res).toInt();
-    if (res >= 0)
+    if (!in_carrier && res >= 0 && basic_list != nullptr)
     {
         if (res >= basic_list->count())
         {
@@ -1198,13 +1398,14 @@ void Basic_Widget::load(QSettings *settings, QString Token)
         }
         this->setParent(basic_list->at(res));
     }
+    // parent 确定之后再 move，保证坐标参照系正确
+    this->move(saved_pos);
     close_button_pos = static_cast<Button_Pos>(settings->value(Token + "close_button_pos", 1).toInt());
     bool show_select_button_bool = settings->value(Token + "show_select", true).toBool();
     show_select_button->setChecked(show_select_button_bool);
     select_button_pos = static_cast<Button_Pos>(settings->value(Token + "select_button_pos", 0).toInt());
     update_close_button_pos();
-    in_carrier = settings->value(Token + "in_carrier", false).toBool();
-    current_carrier = settings->value(Token + "current_carrier", -1).toInt();
+
     on_press = false;
     m_dragging_by_proxy = false;
 

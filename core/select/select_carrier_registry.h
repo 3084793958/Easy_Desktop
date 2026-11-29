@@ -22,6 +22,7 @@ public:
     Container *Get(int id);
     QList<Container *> GetAll();
     void setDesktopPtr(Container *ptr);
+    void Reset();
 
     static std::atomic<Carrier_Registry *> m_instance;
     static std::mutex m_mutex;

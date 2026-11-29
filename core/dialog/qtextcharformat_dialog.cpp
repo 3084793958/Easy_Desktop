@@ -116,7 +116,7 @@ void QTextCharFormat_Dialog::initUI()
 }
 void QTextCharFormat_Dialog::translateUI()
 {
-    setWindowTitle(tr("格式设置"));
+    setWindowTitle(tr("字符格式设置"));
     if (m_fontLabel) m_fontLabel->setText(tr("字体:"));
     if (m_boldLabel) m_boldLabel->setText(tr("粗体:"));
     if (m_italicLabel) m_italicLabel->setText(tr("斜体:"));
@@ -182,7 +182,7 @@ void QTextCharFormat_Dialog::onFontButtonClicked()
 {
     syncFormatToFont();
 
-    Double_Font_Dialog::showDialog(this, m_font, [this](QFont newFont)
+    Double_Font_Dialog::showDialog(nullptr, m_font, [this](QFont newFont)
     {
         m_font = newFont;
         syncFontToFormat();

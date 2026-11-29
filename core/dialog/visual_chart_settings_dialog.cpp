@@ -29,12 +29,14 @@ void Visual_Chart_Settings_Dialog::initUI()
     m_xNumSpin = new QSpinBox;
     m_xNumSpin->setRange(2, 1024);
     m_xNumSpin->setValue(m_settings.x_num);
+    m_xNumSpin->setFixedSize(150, 40);
     m_xLabel = new QLabel(tr("X轴刻度数:"));
     formLayout->addRow(m_xLabel, m_xNumSpin);
 
     m_yNumSpin = new QSpinBox;
     m_yNumSpin->setRange(2, 1024);
     m_yNumSpin->setValue(m_settings.y_num);
+    m_yNumSpin->setFixedSize(150, 40);
     m_yLabel = new QLabel(tr("Y轴刻度数:"));
     formLayout->addRow(m_yLabel, m_yNumSpin);
 
@@ -213,7 +215,7 @@ Visual_Chart_Settings_Dialog::Settings Visual_Chart_Settings_Dialog::getSettings
     settings.legend_style = m_legendStyleCombo->currentData().toInt();
     return settings;
 }
-void Visual_Chart_Settings_Dialog::showDialog(QWidget *parent, Settings &settings, std::function<void()> onAccepted, std::function<void()> onRejected)
+void Visual_Chart_Settings_Dialog::showDialog(QWidget *parent, Settings &settings, std::function<void(const Settings &)> onAccepted, std::function<void()> onRejected)
 {
     Visual_Chart_Settings_Dialog *dialog = new Visual_Chart_Settings_Dialog(parent);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
@@ -240,12 +242,12 @@ void Visual_Chart_Settings_Dialog::showDialog(QWidget *parent, Settings &setting
         dialog->m_legendStyleCombo->setCurrentIndex(idx);
     }
 
-    QObject::connect(dialog, &QDialog::accepted, [&settings, dialog, onAccepted]()
+    QObject::connect(dialog, &QDialog::accepted, [dialog, onAccepted]()
     {
-        settings = dialog->getSettings();
+        Settings result = dialog->getSettings();
         if (onAccepted)
         {
-            onAccepted();
+            onAccepted(result);
         }
     });
 

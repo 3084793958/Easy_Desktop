@@ -30,7 +30,9 @@ public:
     };
 
     Settings getSettings() const;
-    static void showDialog(QWidget *parent, Settings &settings, std::function<void()> onAccepted, std::function<void()> onRejected);
+    static void showDialog(QWidget *parent, Settings &settings,
+                           std::function<void(const Settings &)> onAccepted,
+                           std::function<void()> onRejected);
 
 private slots:
     void onGridColorClicked();

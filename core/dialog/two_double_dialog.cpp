@@ -21,14 +21,15 @@ void Two_Double_Dialog::initUI()
 {
 
     QFormLayout *formLayout = new QFormLayout;
-
     m_xNumSpin = new QDoubleSpinBox;
     m_xNumSpin->setDecimals(3);
+    m_xNumSpin->setFixedSize(150, 40);
     m_xLabel = new QLabel;
     formLayout->addRow(m_xLabel, m_xNumSpin);
 
     m_yNumSpin = new QDoubleSpinBox;
     m_yNumSpin->setDecimals(3);
+    m_yNumSpin->setFixedSize(150, 40);
     m_yLabel = new QLabel;
     formLayout->addRow(m_yLabel, m_yNumSpin);
 

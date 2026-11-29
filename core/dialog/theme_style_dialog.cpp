@@ -7,6 +7,7 @@
 #include <QColorDialog>
 #include <QDialogButtonBox>
 #include <QFileDialog>
+#include <climits>
 
 #include "core/tools/trans/trans_sender.h"
 #include "core/nostylecontrol/no_style_combobox.h"
@@ -240,6 +241,7 @@ void Theme_Style_Dialog::initUI()
     m_radiusSpin->setRange(1, INT_MAX);
     m_radiusSpin->setSingleStep(1);
     m_radiusSpin->setValue(m_radius);
+    m_radiusSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_radiusLabel, m_radiusSpin);
 
     m_iconSizeLabel = new QLabel(tr("图标大小:"));
@@ -247,6 +249,7 @@ void Theme_Style_Dialog::initUI()
     m_iconSizeSpin->setRange(1, INT_MAX);
     m_iconSizeSpin->setSingleStep(1);
     m_iconSizeSpin->setValue(m_icon_size);
+    m_iconSizeSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_iconSizeLabel, m_iconSizeSpin);
 
     m_minWidthLabel = new QLabel(tr("最小宽度:"));
@@ -254,6 +257,7 @@ void Theme_Style_Dialog::initUI()
     m_minWidthSpin->setRange(1, INT_MAX);
     m_minWidthSpin->setSingleStep(1);
     m_minWidthSpin->setValue(m_min_width);
+    m_minWidthSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_minWidthLabel, m_minWidthSpin);
 
     m_outlineWidthLabel = new QLabel(tr("外框宽度:"));
@@ -261,6 +265,7 @@ void Theme_Style_Dialog::initUI()
     m_outlineWidthSpin->setRange(-1, INT_MAX);
     m_outlineWidthSpin->setSingleStep(1);
     m_outlineWidthSpin->setValue(m_menu_outline_width);
+    m_outlineWidthSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_outlineWidthLabel, m_outlineWidthSpin);
 
     m_blurRadiusLabel = new QLabel(tr("模糊圆角:"));
@@ -268,6 +273,7 @@ void Theme_Style_Dialog::initUI()
     m_blurRadiusSpin->setRange(1, INT_MAX);
     m_blurRadiusSpin->setSingleStep(1);
     m_blurRadiusSpin->setValue(m_blur_radius);
+    m_blurRadiusSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_blurRadiusLabel, m_blurRadiusSpin);
 
     {
@@ -374,7 +380,7 @@ void Theme_Style_Dialog::updateWidgets()
 }
 void Theme_Style_Dialog::onFontButtonClicked()
 {
-    Double_Font_Dialog::showDialog(this, m_text_font, [this](QFont newFont)
+    Double_Font_Dialog::showDialog(nullptr, m_text_font, [this](QFont newFont)
     {
         m_text_font = newFont;
         updateWidgets();

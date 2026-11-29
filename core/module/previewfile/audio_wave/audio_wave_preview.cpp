@@ -521,12 +521,14 @@ void Audio_Wave_Widget::paintEvent(QPaintEvent *event)
             {
                 drawX = w - 0.5;
             }
-            painter.setPen(currentPos_color);
-            painter.drawLine(QPointF(drawX, 0), QPointF(drawX, h));
-
-            // 上下等边三角形（垂线对齐标线）
-            drawMarkerTriangle(painter, drawX, true);
-            drawMarkerTriangle(painter, drawX, false);
+         double triHeight = BAR_HEIGHT - 2.0;
+         double topCenterY = 1.0 + triHeight * 2.0 / 3.0;
+         double bottomCenterY = h - 1.0 - triHeight / 3.0;
+         painter.setPen(currentPos_color);
+         painter.drawLine(QPointF(drawX, topCenterY), QPointF(drawX, bottomCenterY));
+         // 上下等边三角形（垂线对齐标线）
+         drawMarkerTriangle(painter, drawX, true);
+         drawMarkerTriangle(painter, drawX, false);
         }
     }
 }

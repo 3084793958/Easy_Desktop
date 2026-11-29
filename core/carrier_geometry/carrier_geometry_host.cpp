@@ -44,6 +44,8 @@ Carrier_Geometry_Host::Carrier_Geometry_Host(Container *container, QObject *pare
         if (cw != nullptr)
         {
             m_last_container_size = cw->size();
+            cw->installEventFilter(this);
+            m_filtered_container_widget = cw;
         }
         m_last_page = m_container->current_page();
     }
@@ -64,13 +66,22 @@ Carrier_Geometry_Host::~Carrier_Geometry_Host()
         m_plugin = nullptr;
     }
     QList<Basic_Widget *> keys = m_tracked.keys();
-    for (Basic_Widget *widget : keys)
+    for (Basic_Widget *key : keys)
     {
+        // m_tracked 的 key 是裸指针, 可能指向已被 delete 的对象; 用
+        // Carrier_Widget_Tracking::widget (QPointer) 检查对象是否存活,
+        // 避免访问悬空 Basic_Widget 引发崩溃.
+        Basic_Widget *widget = m_tracked.value(key).widget;
         if (widget != nullptr)
         {
             widget->set_geometry_host(nullptr);
             widget->removeEventFilter(this);
         }
+    }
+    if (m_filtered_container_widget != nullptr)
+    {
+        m_filtered_container_widget->removeEventFilter(this);
+        m_filtered_container_widget = nullptr;
     }
     m_tracked.clear();
     m_effects.clear();
@@ -405,9 +416,7 @@ bool Carrier_Geometry_Host::set_geometry(Basic_Widget *widget,
     {
         return true;
     }
-    m_applying = true;
     widget->setGeometry(rect);
-    m_applying = false;
     on_geometry_changed(widget, old_rect, rect);
     return true;
 }
@@ -483,8 +492,15 @@ bool Carrier_Geometry_Host::set_selected(Basic_Widget *widget, bool selected)
     {
         return true;
     }
+    bool ok = widget->set_select(selected);
+    if (!ok)
+    {
+        // 控件拒绝了本次状态变更（通常是 show_select_button 未勾选）。
+        // 此时 Basic_Widget 的实际选中状态一定为 false，宿主内部 tracking 必须同步。
+        tracking->selected = false;
+        return !selected;
+    }
     tracking->selected = selected;
-    widget->set_select(selected);
     if (m_plugin != nullptr)
     {
         m_plugin->on_widget_selected_changed(widget, selected);
@@ -700,23 +716,7 @@ void Carrier_Geometry_Host::on_geometry_changed(Basic_Widget *widget,
         m_plugin->on_widget_geometry_changed(widget, old_rect, new_rect);
     }
 }
-void Carrier_Geometry_Host::on_selected_changed(Basic_Widget *widget, bool selected)
-{
-    if (widget == nullptr)
-    {
-        return;
-    }
-    Carrier_Widget_Tracking *tracking = find_tracking(widget);
-    if (tracking == nullptr || tracking->selected == selected)
-    {
-        return;
-    }
-    tracking->selected = selected;
-    if (m_plugin != nullptr)
-    {
-        m_plugin->on_widget_selected_changed(widget, selected);
-    }
-}
+
 void Carrier_Geometry_Host::on_z_changed(Basic_Widget *widget,
                                           int old_z,
                                           int new_z)
@@ -743,6 +743,20 @@ void Carrier_Geometry_Host::on_page_changed_internal(int old_page, int new_page)
         return;
     }
     m_last_page = new_page;
+    QWidget *cw = (m_container != nullptr) ? m_container->container_widget() : nullptr;
+    if (cw != m_filtered_container_widget)
+    {
+        if (m_filtered_container_widget != nullptr)
+        {
+            m_filtered_container_widget->removeEventFilter(this);
+            m_filtered_container_widget = nullptr;
+        }
+        if (cw != nullptr)
+        {
+            cw->installEventFilter(this);
+            m_filtered_container_widget = cw;
+        }
+    }
     if (m_plugin != nullptr)
     {
         m_plugin->on_page_changed(old_page, new_page);
@@ -912,6 +926,30 @@ bool Carrier_Geometry_Host::eventFilter(QObject *obj, QEvent *event)
         return QObject::eventFilter(obj, event);
     }
     QEvent::Type type = event->type();
+    if (m_filtered_container_widget != nullptr && obj == m_filtered_container_widget)
+    {
+        if (type == QEvent::Enter)
+        {
+            m_mouse_in_container = true;
+        }
+        else if (type == QEvent::Leave)
+        {
+            m_mouse_in_container = false;
+            restore_all_transforms();
+        }
+        else if (type == QEvent::MouseMove)
+        {
+            QMouseEvent *me = static_cast<QMouseEvent *>(event);
+            m_last_mouse_global_pos = me->globalPos();
+            m_mouse_in_container = true;
+            update_mouse_suppress();
+            if (m_mouse_idle_timer != nullptr)
+            {
+                m_mouse_idle_timer->start();
+            }
+        }
+        return QObject::eventFilter(obj, event);
+    }
     if (type == QEvent::ParentChange)
     {
         Basic_Widget *widget = qobject_cast<Basic_Widget *>(obj);

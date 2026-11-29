@@ -6,6 +6,7 @@
 #include <QVBoxLayout>
 #include <QColorDialog>
 #include <QDialogButtonBox>
+#include <climits>
 
 #include "core/tools/trans/trans_sender.h"
 
@@ -71,6 +72,7 @@ void TextEdit_Style_Dialog::initUI()
     m_lineAreaRadiusSpin->setRange(1, INT_MAX);
     m_lineAreaRadiusSpin->setSingleStep(1);
     m_lineAreaRadiusSpin->setValue(m_lineArea_radius);
+    m_lineAreaRadiusSpin->setFixedSize(150, 40);
     leftLayout->addRow(m_lineAreaRadiusLabel, m_lineAreaRadiusSpin);
 
     {
@@ -136,6 +138,7 @@ void TextEdit_Style_Dialog::initUI()
     m_btnRadiusSpin->setRange(1, INT_MAX);
     m_btnRadiusSpin->setSingleStep(1);
     m_btnRadiusSpin->setValue(m_btn_radius);
+    m_btnRadiusSpin->setFixedSize(150, 40);
     leftLayout->addRow(m_btnRadiusLabel, m_btnRadiusSpin);
 
     //中列
@@ -259,6 +262,7 @@ void TextEdit_Style_Dialog::initUI()
     m_hoverBorderSpin->setRange(1, INT_MAX);
     m_hoverBorderSpin->setSingleStep(1);
     m_hoverBorderSpin->setValue(m_hover_border);
+    m_hoverBorderSpin->setFixedSize(150, 40);
     midLayout->addRow(m_hoverBorderLabel, m_hoverBorderSpin);
 
     {
@@ -326,6 +330,7 @@ void TextEdit_Style_Dialog::initUI()
     m_statusBarRadiusSpin->setRange(1, INT_MAX);
     m_statusBarRadiusSpin->setSingleStep(1);
     m_statusBarRadiusSpin->setValue(m_statusBar_radius);
+    m_statusBarRadiusSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_statusBarRadiusLabel, m_statusBarRadiusSpin);
 
     {
@@ -454,7 +459,7 @@ void TextEdit_Style_Dialog::updateWidgets()
 }
 void TextEdit_Style_Dialog::onFontButtonClicked()
 {
-    Double_Font_Dialog::showDialog(this, m_control_Font, [this](QFont newFont)
+    Double_Font_Dialog::showDialog(nullptr, m_control_Font, [this](QFont newFont)
     {
         m_control_Font = newFont;
         updateWidgets();

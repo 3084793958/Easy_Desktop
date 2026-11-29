@@ -4,6 +4,7 @@
 #include <QDialog>
 #include <QSpinBox>
 #include <QLabel>
+#include <climits>
 
 class Two_Int_Dialog : public QDialog
 {

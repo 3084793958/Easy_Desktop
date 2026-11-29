@@ -5,6 +5,7 @@
 #include <QVBoxLayout>
 #include <QColorDialog>
 #include <QDialogButtonBox>
+#include <climits>
 
 #include "core/tools/trans/trans_sender.h"
 
@@ -88,6 +89,8 @@ void File_Tree_Style_Dialog::initUI()
     m_radiusSpin->setRange(1, INT_MAX);
     m_radiusSpin->setSingleStep(1);
     m_radiusSpin->setValue(m_radius);
+    m_radiusSpin->setFixedSize(150, 40);
+    m_radiusSpin->setButtonSymbols(QAbstractSpinBox::UpDownArrows);
     currentLayout->addRow(m_radiusLabel, m_radiusSpin);
     count++;
 
@@ -178,6 +181,29 @@ void File_Tree_Style_Dialog::initUI()
             {
                 m_header_color = color;
                 updateColorButton(m_headerColorBtn, color);
+            }
+        });
+    }
+    count++;
+
+
+    switchLayout();
+    {
+        m_headerBgLabel = new QLabel(tr("表头背景颜色:"));
+        m_headerBgColorBtn = new QPushButton;
+        m_headerBgColorBtn->setFixedSize(40, 40);
+        updateColorButton(m_headerBgColorBtn, m_header_bg_color);
+        QHBoxLayout *layout = new QHBoxLayout;
+        layout->addWidget(m_headerBgLabel);
+        layout->addWidget(m_headerBgColorBtn);
+        currentLayout->addRow(layout);
+        connect(m_headerBgColorBtn, &QPushButton::clicked, this, [this]()
+        {
+            QColor color = QColorDialog::getColor(m_header_bg_color, this, tr("表头背景颜色"), QColorDialog::ShowAlphaChannel);
+            if (color.isValid())
+            {
+                m_header_bg_color = color;
+                updateColorButton(m_headerBgColorBtn, color);
             }
         });
     }
@@ -305,6 +331,7 @@ void File_Tree_Style_Dialog::initUI()
     m_btnRadiusSpin->setRange(1, INT_MAX);
     m_btnRadiusSpin->setSingleStep(1);
     m_btnRadiusSpin->setValue(m_btn_radius);
+    m_btnRadiusSpin->setFixedSize(150, 40);
     currentLayout->addRow(m_btnRadiusLabel, m_btnRadiusSpin);
     count++;
 
@@ -338,6 +365,7 @@ void File_Tree_Style_Dialog::initUI()
     m_hoverBorderSpin->setRange(1, INT_MAX);
     m_hoverBorderSpin->setSingleStep(1);
     m_hoverBorderSpin->setValue(m_hover_border);
+    m_hoverBorderSpin->setFixedSize(150, 40);
     currentLayout->addRow(m_hoverBorderLabel, m_hoverBorderSpin);
     count++;
 
@@ -417,6 +445,7 @@ void File_Tree_Style_Dialog::initUI()
     m_statusBarRadiusSpin->setRange(1, INT_MAX);
     m_statusBarRadiusSpin->setSingleStep(1);
     m_statusBarRadiusSpin->setValue(m_statusBar_radius);
+    m_statusBarRadiusSpin->setFixedSize(150, 40);
     currentLayout->addRow(m_statusBarRadiusLabel, m_statusBarRadiusSpin);
     count++;
 
@@ -474,6 +503,7 @@ void File_Tree_Style_Dialog::translateUI()
     if (m_secondLabel) m_secondLabel->setText(tr("次列文字颜色:"));
     if (m_selectedTextLabel) m_selectedTextLabel->setText(tr("选择项文字颜色:"));
     if (m_headerLabel) m_headerLabel->setText(tr("表头文字颜色:"));
+    if (m_headerBgLabel) m_headerBgLabel->setText(tr("表头背景颜色:"));
     if (m_btnRadiusLabel) m_btnRadiusLabel->setText(tr("控件圆角:"));
     if (m_btnTextLabel) m_btnTextLabel->setText(tr("按钮文字颜色:"));
     if (m_btnDisabledTextLabel) m_btnDisabledTextLabel->setText(tr("不可用按钮文字颜色:"));
@@ -517,6 +547,7 @@ void File_Tree_Style_Dialog::showDialog(
     QColor &second_color,
     QColor &selected_text_color,
     QColor &header_color,
+    QColor &header_bg_color,
     int &btn_radius,
     QColor &btn_text_color,
     QColor &btn_disabled_text_color,
@@ -531,7 +562,7 @@ void File_Tree_Style_Dialog::showDialog(
     QColor &statusBar_bg_color,
     QColor &alternate_background_color,
     std::function<void(QColor, QColor, int,
-                       QColor, QColor, QColor, QColor,
+                       QColor, QColor, QColor, QColor, QColor,
                        int, QColor, QColor, QColor, QColor, QColor,
                        QColor, int, QColor,
                        QColor, int, QColor, QColor)> onAccepted,
@@ -548,6 +579,7 @@ void File_Tree_Style_Dialog::showDialog(
     dialog->m_second_color = second_color;
     dialog->m_selected_text_color = selected_text_color;
     dialog->m_header_color = header_color;
+    dialog->m_header_bg_color = header_bg_color;
     dialog->m_btn_radius = btn_radius;
     dialog->m_btn_text_color = btn_text_color;
     dialog->m_btn_disabled_text_color = btn_disabled_text_color;
@@ -568,6 +600,7 @@ void File_Tree_Style_Dialog::showDialog(
     dialog->updateColorButton(dialog->m_secondColorBtn, second_color);
     dialog->updateColorButton(dialog->m_selectedTextColorBtn, selected_text_color);
     dialog->updateColorButton(dialog->m_headerColorBtn, header_color);
+    dialog->updateColorButton(dialog->m_headerBgColorBtn, header_bg_color);
     dialog->updateColorButton(dialog->m_btnTextColorBtn, btn_text_color);
     dialog->updateColorButton(dialog->m_btnDisabledTextColorBtn, btn_disabled_text_color);
     dialog->updateColorButton(dialog->m_btnColorBtn, btn_color);
@@ -590,7 +623,7 @@ void File_Tree_Style_Dialog::showDialog(
         {
             onAccepted(
                 dialog->m_hover_color, dialog->m_select_color, dialog->m_radiusSpin->value(),
-                dialog->m_first_color, dialog->m_second_color, dialog->m_selected_text_color, dialog->m_header_color,
+                dialog->m_first_color, dialog->m_second_color, dialog->m_selected_text_color, dialog->m_header_color, dialog->m_header_bg_color,
                 dialog->m_btnRadiusSpin->value(), dialog->m_btn_text_color, dialog->m_btn_disabled_text_color,
                 dialog->m_btn_color, dialog->m_btn_hover_color, dialog->m_btn_pressed_color,
                 dialog->m_lineEdit_hover_color, dialog->m_hoverBorderSpin->value(), dialog->m_lineEdit_text_color,

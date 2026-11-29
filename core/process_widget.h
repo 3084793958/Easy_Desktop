@@ -89,6 +89,7 @@ protected:
 protected:
     MultiLineTextInputDialog *m_text_dialog = new MultiLineTextInputDialog(nullptr);
     void background_changed() override;
+    void open_appearance_dialog() override;
 protected:
     virtual void on_image_set_by_user();
 };

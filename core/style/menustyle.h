@@ -49,7 +49,10 @@ public:
     int pixelMetric(PixelMetric metric, const QStyleOption *option = nullptr, const QWidget *widget = nullptr) const override;
 
     const QFont &textFont();
-private:
+
+    /// 生成全局 QToolTip 样式表。背景为文字色反色，alpha 固定 255。
+    QString toolTipStyleSheet() const;
+public:
     QColor  theme_color = QColor(0, 129, 255, 255);
     QColor  theme_background_color = QColor(255, 255, 255, 75);
     QColor  theme_text_color = QColor(0, 0, 0, 255);

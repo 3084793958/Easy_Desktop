@@ -213,7 +213,7 @@ void Dock_Bar_Appearance_Dialog::updateWidgets()
 }
 void Dock_Bar_Appearance_Dialog::onFontButtonClicked()
 {
-    Double_Font_Dialog::showDialog(this, m_font, [this](QFont newFont)
+    Double_Font_Dialog::showDialog(nullptr, m_font, [this](QFont newFont)
     {
         m_font = newFont;
         updateWidgets();

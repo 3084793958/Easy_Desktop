@@ -22,8 +22,8 @@ void Single_Int_Dialog::initUI()
 {
 
     QFormLayout *formLayout = new QFormLayout;
-
     m_xNumSpin = new QSpinBox;
+    m_xNumSpin->setFixedSize(150, 40);
     m_xLabel = new QLabel;
     formLayout->addRow(m_xLabel, m_xNumSpin);
 

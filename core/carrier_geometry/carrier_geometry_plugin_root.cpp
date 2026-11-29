@@ -292,7 +292,14 @@ void Carrier_Geometry_Plugin_Root::save(QSettings *settings)
     {
         return;
     }
-    if (m_plugin_path != QStringLiteral("")) settings->setValue("carrier_geometry_plugin_path", m_plugin_path);
+    if (m_plugin_path != QStringLiteral(""))
+    {
+        settings->setValue("carrier_geometry_plugin_path", m_plugin_path);
+    }
+    else
+    {
+        settings->remove("carrier_geometry_plugin_path");
+    }
 }
 void Carrier_Geometry_Plugin_Root::load(QSettings *settings)
 {

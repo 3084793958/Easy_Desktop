@@ -52,9 +52,9 @@
 通过 `QLibrary` 运行时加载后端库，**未安装时程序仍能启动**，仅对应功能被禁用。`.deb` 的 `postinst` 会弹出勾选界面引导安装，也可手动：
 
 ```bash
-./install_running_deps.sh              # 交互式
-./install_running_deps.sh --all        # 全部可选
-./install_running_deps.sh --no-optional  # 仅 Qt 基础
+./build_sh/install_running_deps.sh              # 交互式
+./build_sh/install_running_deps.sh --all        # 全部可选
+./build_sh/install_running_deps.sh --no-optional  # 仅 Qt 基础
 ```
 
 核心依赖（`Depends`）：`libqt5core5a libqt5gui5 libqt5widgets5`
@@ -185,9 +185,9 @@ Y轴偏移量(Int32)
 ## 编译
 
 ```bash
-./install_dev_deps.sh     # 构建依赖（会询问是否安装 DTK）
-./build_deb.sh            # 默认 empty，amd64 + x11
-./build_deb.sh all        # empty + dtk（仅 amd64）
+./build_sh/install_dev_deps.sh     # 构建依赖（会询问是否安装 DTK）
+./build_sh/build_deb.sh            # 默认 empty，amd64 + x11
+./build_sh/build_deb.sh all        # empty + dtk（仅 amd64）
 ```
 
 选项：
@@ -203,7 +203,7 @@ Y轴偏移量(Int32)
 Ubuntu 14.04：
 
 ```bash
-./install_dev_deps_on_ubuntu1404.sh
+./build_sh/install_dev_deps_on_ubuntu1404.sh
 ```
 
 AppImage（需自备 `appimagetool`、`linuxdeployqt`、`runtime`、`icon`、`libdsvg`、`libdsvgicon`）：
@@ -214,10 +214,10 @@ AppImage（需自备 `appimagetool`、`linuxdeployqt`、`runtime`、`icon`、`li
 
 输出：
 
-- `build/debs/<arch>/<platform>/`：`*.deb`
-- `build/releases/<arch>/`：剥离符号后的可执行文件
-- `build/win/<win_arch>/deploy/`：Windows 输出
-- `build/build_appimage/<arch>/<platform>/`：AppImage 输出
+- `build_sh/build/debs/<arch>/<platform>/`：`*.deb`
+- `build_sh/build/releases/<arch>/`：剥离符号后的可执行文件
+- `build_sh/build/win/<win_arch>/deploy/`：Windows 输出
+- `build_sh/build/build_appimage/<arch>/<platform>/`：AppImage 输出
 
 ## 多架构
 
@@ -229,10 +229,10 @@ AppImage（需自备 `appimagetool`、`linuxdeployqt`、`runtime`、`icon`、`li
 | 其它（`arm64` / `riscv64` / `ppc64el` 等） | ⚠️ 未测试 | 脚本警告后按通用流程继续 |
 
 ```bash
-./build_deb.sh              empty --arch=i386
-./build_deb.sh              empty --arch=armhf
-./install_dev_deps.sh       --arch=armhf
-./install_running_deps.sh   --arch=armhf
+./build_sh/build_deb.sh              empty --arch=i386
+./build_sh/build_deb.sh              empty --arch=armhf
+./build_sh/install_dev_deps.sh       --arch=armhf
+./build_sh/install_running_deps.sh   --arch=armhf
 ```
 
 > 各架构的构建环境搭建（i386 多架构、armhf chroot）、源码侧的 ABI 自适应改造、32 位可行性分析等细节见 ARCHITECTURE.md。
@@ -278,7 +278,7 @@ AppImage（需自备 `appimagetool`、`linuxdeployqt`、`runtime`、`icon`、`li
 - QT 5.15.8
 - C++11
 - GCC 8.3.0
-- 当前版本 `1.2.1`，AKA `d26.10.17`
+- 当前版本 `1.2.2`，AKA `d26.11.29`
 
 ## 许可
 

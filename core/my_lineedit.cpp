@@ -2847,15 +2847,8 @@ void Basic_TextEdit::performSearch(bool moveToFirst)
             highlight.format.setBackground(search_color);
             m_searchHighlights.append(highlight);
             cursor = matchCursor;
-            int pos = cursor.position();
-            if (pos < doc->characterCount() - 1)
-            {
-                cursor.setPosition(pos + 1);
-            }
-            else
-            {
-                break;
-            }
+            cursor.setPosition(cursor.selectionEnd());
+            cursor.clearSelection();
         }
     }
     if (moveToFirst && !m_matchCursors.isEmpty())
@@ -2969,9 +2962,17 @@ void Basic_TextEdit::replaceAllMatches()
     QString replaceText = getReplaceText();
     QTextCursor cursor = textCursor();
     cursor.beginEditBlock();
+    int lastStart = -1;
     for (int i = m_matchCursors.size() - 1; i >= 0; --i)
     {
         QTextCursor matchCursor = m_matchCursors[i];
+
+        if (lastStart != -1 && matchCursor.selectionEnd() > lastStart)
+        {
+            continue;
+        }
+        lastStart = matchCursor.selectionStart();
+
         QTextCharFormat originalFormat;
         if (matchCursor.hasSelection())
         {

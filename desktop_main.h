@@ -12,6 +12,8 @@ class Process_Widget;
 #include "core/carrier_geometry/carrier_geometry_host.h"
 #include "core/carrier_geometry/carrier_geometry_plugin_root.h"
 
+class Storage_Container;
+
 class Basic_Desktop : public QWidget
 {
     Q_OBJECT
@@ -192,6 +194,7 @@ private:
     QList<My_PlainLineEdit *> my_plainlineedit_list;
     QList<My_Process_Carrier *> my_process_carrier_list;
     QList<Self_Carrier *> self_carrier_list;
+    QList<Storage_Container *> storage_container_list;
     QList<My_Program_Container *> my_program_container_list;
     QList<class Process_Widget *> process_widget_list;
     QList<File_Tree *> file_tree_list;
@@ -225,6 +228,7 @@ private:
     QAction *file_table_action = new Trans_Action(tr("图标视图文件夹"), "图标视图文件夹", this->metaObject()->className(), this);
     QAction *my_process_Carrier_action = new Trans_Action(tr("进程/文件按钮载体"), "进程/文件按钮载体", this->metaObject()->className(), this);
     QAction *my_self_carrier_action = new Trans_Action(tr("自载体"), "自载体", this->metaObject()->className(), this);
+    QAction *storage_container_action = new Trans_Action(tr("收纳容器"), "收纳容器", this->metaObject()->className(), this);
     QAction *my_program_INNER_action = new Trans_Action(tr("内嵌窗口"), "内嵌窗口", this->metaObject()->className(), this);
     QAction *plugin_widget_action = new Trans_Action(tr("插件窗口"), "插件窗口", this->metaObject()->className(), this);
 
@@ -300,6 +304,11 @@ private:
 private slots:
     void createNextBatch();
 private:
+    void configure_self_carrier(Self_Carrier *w,
+                                int *config_page,
+                                int *config_number,
+                                QList<QWidget *> *config_list,
+                                Storage_Container *owner);
     void Call_Timer_Move();
     void Timer_End();
     void contextMenuEvent(QContextMenuEvent *event) override;

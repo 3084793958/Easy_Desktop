@@ -12,6 +12,26 @@
 
 #include "core/tools/trans/trans_sender.h"
 
+namespace
+{
+// 当字体以像素制(setPixelSize)设置时 pointSizeF() 返回 -1,
+// 直接用会把字号显示成 1, 这里回退到像素值作为显示字号.
+double font_display_size(const QFont &f)
+{
+    double pt = f.pointSizeF();
+    if (pt > 0.0)
+    {
+        return pt;
+    }
+    int px = f.pixelSize();
+    if (px > 0)
+    {
+        return static_cast<double>(px);
+    }
+    return 1.0;
+}
+}
+
 Double_Font_Dialog::Double_Font_Dialog(QWidget *parent)
     : QDialog(parent)
 {
@@ -41,7 +61,7 @@ void Double_Font_Dialog::initUI()
     m_sizeSpin->setRange(1.0, 200.0);
     m_sizeSpin->setSingleStep(0.5);
     m_sizeSpin->setDecimals(3);
-    m_sizeSpin->setValue(m_font.pointSizeF());
+    m_sizeSpin->setValue(font_display_size(m_font));
     sizeLayout->addWidget(m_sizeLabel);
     sizeLayout->addWidget(m_sizeSpin);
     mainLayout->addLayout(sizeLayout);
@@ -141,7 +161,7 @@ void Double_Font_Dialog::showDialog(
 
     dialog->m_font = font;
     dialog->m_familyCombo->setCurrentFont(font);
-    dialog->m_sizeSpin->setValue(font.pointSizeF());
+    dialog->m_sizeSpin->setValue(font_display_size(font));
     dialog->m_boldCheck->setChecked(font.bold());
     dialog->m_italicCheck->setChecked(font.italic());
     dialog->m_strikeOutCheck->setChecked(font.strikeOut());

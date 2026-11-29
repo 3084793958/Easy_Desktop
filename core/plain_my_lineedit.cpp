@@ -1491,15 +1491,8 @@ void Basic_PlainTextEdit::performSearch(bool moveToFirst)
             highlight.cursor = cursor;
             highlight.format.setBackground(search_color);
             m_searchHighlights.append(highlight);
-            int pos = cursor.position();
-            if (pos < doc->characterCount() - 1)
-            {
-                cursor.setPosition(pos + 1);
-            }
-            else
-            {
-                break;
-            }
+            cursor.setPosition(cursor.selectionEnd());
+            cursor.clearSelection();
         }
     }
 
@@ -1582,9 +1575,15 @@ void Basic_PlainTextEdit::replaceAllMatches()
     QString replaceText = getReplaceText();
     QTextCursor cursor = textCursor();
     cursor.beginEditBlock();
+    int lastStart = -1;
     for (int i = m_matchCursors.size() - 1; i >= 0; --i)
     {
         QTextCursor matchCursor = m_matchCursors[i];
+        if (lastStart != -1 && matchCursor.selectionEnd() > lastStart)
+        {
+            continue;
+        }
+        lastStart = matchCursor.selectionStart();
         matchCursor.removeSelectedText();
         matchCursor.insertText(replaceText);
     }

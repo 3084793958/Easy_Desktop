@@ -5,6 +5,7 @@
 #include <QVBoxLayout>
 #include <QColorDialog>
 #include <QDialogButtonBox>
+#include <climits>
 
 #include "core/tools/trans/trans_sender.h"
 
@@ -109,6 +110,7 @@ void Desktop_Control_Dock_Style_Dialog::initUI()
     m_windowRadiusSpin->setRange(0, INT_MAX);
     m_windowRadiusSpin->setSingleStep(1);
     m_windowRadiusSpin->setValue(m_window_radius);
+    m_windowRadiusSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_windowRadiusLabel, m_windowRadiusSpin);
 
     m_buttonRadiusLabel = new QLabel(tr("按钮圆角:"));
@@ -116,6 +118,7 @@ void Desktop_Control_Dock_Style_Dialog::initUI()
     m_buttonRadiusSpin->setRange(0, INT_MAX);
     m_buttonRadiusSpin->setSingleStep(1);
     m_buttonRadiusSpin->setValue(m_button_radius);
+    m_buttonRadiusSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_buttonRadiusLabel, m_buttonRadiusSpin);
 
     m_buttonLengthLabel = new QLabel(tr("按钮长度:"));
@@ -123,6 +126,7 @@ void Desktop_Control_Dock_Style_Dialog::initUI()
     m_buttonLengthSpin->setRange(0, INT_MAX);
     m_buttonLengthSpin->setSingleStep(1);
     m_buttonLengthSpin->setValue(m_button_length);
+    m_buttonLengthSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_buttonLengthLabel, m_buttonLengthSpin);
 
     m_buttonSpaceLabel = new QLabel(tr("按钮间距:"));
@@ -130,6 +134,7 @@ void Desktop_Control_Dock_Style_Dialog::initUI()
     m_buttonSpaceSpin->setRange(0, INT_MAX);
     m_buttonSpaceSpin->setSingleStep(1);
     m_buttonSpaceSpin->setValue(m_button_space);
+    m_buttonSpaceSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_buttonSpaceLabel, m_buttonSpaceSpin);
 
 

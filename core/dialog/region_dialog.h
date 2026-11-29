@@ -5,6 +5,7 @@
 #include <QSpinBox>
 #include <QLabel>
 #include <functional>
+#include <climits>
 
 struct _XRectangle;
 typedef struct _XRectangle XRectangle;

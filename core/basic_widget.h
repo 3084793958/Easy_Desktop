@@ -65,6 +65,16 @@ public:
     virtual void sig_openInTerminal();
 
     // --------------------------------------------------------
+    // attachment 拥有者: 某些 attachment (如 Preview_File_Widget)
+    // 由其他控件 (如 File_Tree) 创建并管理, 生命周期与拥有者绑定.
+    // 容器在 detach attachment 时, 若 attachment 的拥有者仍与本页
+    // 同页 (说明拥有者会随页一起销毁), 则跳过该 attachment, 避免
+    // 出现 attachment 被单独弹出到别处又立刻被拥有者删除的闪现.
+    // 默认返回 nullptr (无拥有者).
+    // --------------------------------------------------------
+    virtual Basic_Widget *attachment_owner() const;
+
+    // --------------------------------------------------------
     // 几何与尺寸
     // --------------------------------------------------------
     QWidget *get_self();
@@ -92,6 +102,7 @@ public:
     // --------------------------------------------------------
     // 载体几何宿主
     // --------------------------------------------------------
+    void set_auto_close(bool autoClose) { auto_close = autoClose; }
     virtual void set_geometry_host(Carrier_Geometry_Host *host);
     Carrier_Geometry_Host *geometry_host() const;
     int get_z_index() const;
@@ -122,6 +133,7 @@ public:
     // 基础菜单
     // --------------------------------------------------------
     QMenu *basic_control = new Trans_Menu(tr("基础操作"), "基础操作", this->metaObject()->className(), this);
+    QAction *appearance_action = new Trans_Action(tr("设置外观"), "设置外观", this->metaObject()->className(), this);
     QAction *move_to_page_action = new Trans_Action(tr("移动到页"), "移动到页", this->metaObject()->className(), this);
     QAction *set_background_radius = new Trans_Action(tr("设置圆角大小"), "设置圆角大小", this->metaObject()->className(), this);
     QAction *set_background_color = new Trans_Action(tr("设置背景颜色"), "设置背景颜色", this->metaObject()->className(), this);
@@ -159,7 +171,18 @@ public:
     // --------------------------------------------------------
     bool in_carrier = false;
     int  current_carrier = -1;
+    int  saved_carrier_page = -1;
     bool is_attachment = false;
+
+    // --------------------------------------------------------
+    // 通用移入/脱离判定
+    // 默认实现:目标容器与当前容器不同即可移入;在容器内即可脱离。
+    // 派生类可覆盖以添加额外限制(如防止收纳容器套娃)。
+    // --------------------------------------------------------
+    virtual bool can_take_in_here(Container *target) const;
+    virtual bool can_take_out_here() const;
+
+    void reattach_to_container();
 
 protected:
     // --------------------------------------------------------
@@ -175,6 +198,7 @@ protected:
     // --------------------------------------------------------
     void basic_context(QMenu *menu);
     void basic_action_func(QAction *action);
+    virtual void open_appearance_dialog();
 
     // --------------------------------------------------------
     // 关闭与选中
@@ -220,10 +244,21 @@ private:
     bool m_dragging_by_proxy = false;
 
     // --------------------------------------------------------
+    // 拖动提示 (ToolTip)
+    // --------------------------------------------------------
+    void update_drag_tip(const QPoint &global_pos);
+    void clear_drag_tip();
+    bool m_drag_tip_visible = false;
+
+    // --------------------------------------------------------
     // 载体几何宿主
     // --------------------------------------------------------
     Carrier_Geometry_Host *m_geometry_host = nullptr;
     int m_z_index = 0;
+
+    QMetaObject::Connection m_parent_destroyed_conn;
+protected:
+    bool event(QEvent *event) override;
 };
 
 #endif // BASIC_WIDGET_H

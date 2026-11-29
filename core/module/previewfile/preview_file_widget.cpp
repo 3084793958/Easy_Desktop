@@ -1,6 +1,7 @@
 #include <cmath>
 #include "core/easy_desktop_version.h"
 #include "preview_file_widget.h"
+#include "core/file_tree.h"
 #include "core/libraryload/loader_include.hpp"
 #include <QtConcurrent/QtConcurrent>
 #include "core/tools/rsvg/my_rsvg_support.h"
@@ -25,8 +26,6 @@ Preview_File_Widget::Preview_File_Widget(QWidget *parent, QAction *m_preview_act
     ,preview_action(m_preview_action)
 {
     is_attachment = true;
-
-    show();
 
     background_color = QColor(0, 0, 0, 50);
     Update_Background();
@@ -186,9 +185,14 @@ Preview_File_Widget::Preview_File_Widget(QWidget *parent, QAction *m_preview_act
         }
     };
 
-    connect(this, &Basic_Widget::close_signals, this, [=]
+    connect(this, &Basic_Widget::close_signals, this, [this]()
     {
-        m_preview_action->setChecked(false);
+        // preview_action 可能已被 detach_owner_association() 置空
+        // (例如本控件从 File_Tree 所属的载体里被剥离).
+        if (preview_action)
+        {
+            preview_action->setChecked(false);
+        }
     });
     connect(this, &Basic_Widget::size_changed, this, [=](QSize size)
     {
@@ -661,6 +665,14 @@ Preview_File_Widget::Preview_File_Widget(QWidget *parent, QAction *m_preview_act
     });
 
     resize(350, 400);
+}
+void Preview_File_Widget::set_attachment_owner(File_Tree *owner)
+{
+    m_attachment_owner = owner;
+}
+Basic_Widget *Preview_File_Widget::attachment_owner() const
+{
+    return m_attachment_owner.data();
 }
 void Preview_File_Widget::update_stylesheet()
 {

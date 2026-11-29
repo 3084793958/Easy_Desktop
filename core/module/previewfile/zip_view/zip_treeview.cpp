@@ -18,6 +18,7 @@
 
 #include "core/dialog/double_font_dialog.h"
 #include "core/dialog/single_int_dialog.h"
+#include "core/module/treeview/my_header_view.h"
 
 #include <QtConcurrent/QtConcurrent>
 
@@ -282,14 +283,12 @@ void Zip_TreeView::load(QSettings *settings, QString Token)
     this->setIndentation(indentation_num);
     this->setFont(settings->value(Token + "text_font", QFontDatabase::systemFont(QFontDatabase::FixedFont)).value<QFont>());
 
-    QFont search_font = this->font();
-    search_font.setPixelSize(15);
-
-    lineEdit_ptr      ->setFont(search_font);
-    flat_search_button->setFont(search_font);
-    deeply_search_button->setFont(search_font);
-    this->header()->setFont(search_font);
-    this->statusLabel->setFont(search_font);
+    QFont default_ctrl_font = this->font();
+    default_ctrl_font.setPixelSize(15);
+    m_lineEdit_font = settings->value(Token + "lineEdit_font", default_ctrl_font).value<QFont>();
+    m_btn_font = settings->value(Token + "btn_font", default_ctrl_font).value<QFont>();
+    m_header_font = settings->value(Token + "header_font", default_ctrl_font).value<QFont>();
+    m_statusBar_font = settings->value(Token + "statusBar_font", default_ctrl_font).value<QFont>();
 
     set_show_status_bar->setChecked(settings->value(Token + "set_show_status_bar", false).toBool());
     this->m_statusBar->setVisible(set_show_status_bar->isChecked());
@@ -307,6 +306,7 @@ void Zip_TreeView::load(QSettings *settings, QString Token)
     second_color                   = QColor::fromRgba(settings->value(Token + "zip_view_STY_second_color"            , QColor(60, 60, 60)        .rgba()).toUInt());
     selected_text_color            = QColor::fromRgba(settings->value(Token + "zip_view_STY_selected_text_color"     , QColor(255, 255, 255)     .rgba()).toUInt());
     header_color                   = QColor::fromRgba(settings->value(Token + "zip_view_STY_header_color"            , QColor(230, 230, 230)     .rgba()).toUInt());
+    header_bg_color                = QColor::fromRgba(settings->value(Token + "zip_view_STY_header_bg_color"         , QColor(60, 60, 60, 200)   .rgba()).toUInt());
     btn_radius                     =                  settings->value(Token + "zip_view_STY_btn_radius"              , 10                               ).toInt();
     btn_text_color                 = QColor::fromRgba(settings->value(Token + "zip_view_STY_btn_text_color"          , QColor(0, 0, 0)           .rgba()).toUInt());
     btn_disabled_text_color        = QColor::fromRgba(settings->value(Token + "zip_view_STY_btn_disabled_text_color" , QColor(120, 120, 120)     .rgba()).toUInt());
@@ -327,7 +327,19 @@ void Zip_TreeView::load(QSettings *settings, QString Token)
 
     update_stylesheet();
 
+    apply_fonts();
+
     updateStatusBar();
+}
+void Zip_TreeView::apply_fonts()
+{
+    lineEdit_ptr->setFont(m_lineEdit_font);
+    flat_search_button->setFont(m_btn_font);
+    deeply_search_button->setFont(m_btn_font);
+    this->header()->setFont(m_header_font);
+    this->statusLabel->setFont(m_statusBar_font);
+    setHeaderHidden(false);
+    this->header()->updateGeometry();
 }
 void Zip_TreeView::save(QSettings *settings, QString Token)
 {
@@ -358,6 +370,10 @@ void Zip_TreeView::save(QSettings *settings, QString Token)
     if (sort_section != 0) settings->setValue(Token + "sort_section", sort_section);
     if (sort_order != true) settings->setValue(Token + "sort_order", sort_order);
     settings->setValue(Token + "text_font", font());
+    settings->setValue(Token + "lineEdit_font", m_lineEdit_font);
+    settings->setValue(Token + "btn_font", m_btn_font);
+    settings->setValue(Token + "header_font", m_header_font);
+    settings->setValue(Token + "statusBar_font", m_statusBar_font);
     if (indentation() != 24) settings->setValue(Token + "indentation", indentation());
     if (set_show_status_bar->isChecked() != false) settings->setValue(Token + "set_show_status_bar", set_show_status_bar->isChecked());
 
@@ -373,6 +389,7 @@ void Zip_TreeView::save(QSettings *settings, QString Token)
     if (second_color            .rgba() != QColor(60, 60, 60)        .rgba()) settings->setValue(Token + "zip_view_STY_second_color", second_color            .rgba());
     if (selected_text_color     .rgba() != QColor(255, 255, 255)     .rgba()) settings->setValue(Token + "zip_view_STY_selected_text_color", selected_text_color     .rgba());
     if (header_color            .rgba() != QColor(230, 230, 230)     .rgba()) settings->setValue(Token + "zip_view_STY_header_color", header_color            .rgba());
+    if (header_bg_color         .rgba() != QColor(60, 60, 60, 200)   .rgba()) settings->setValue(Token + "zip_view_STY_header_bg_color", header_bg_color         .rgba());
     if (btn_radius != 10) settings->setValue(Token + "zip_view_STY_btn_radius", btn_radius);
     if (btn_text_color          .rgba() != QColor(0, 0, 0)           .rgba()) settings->setValue(Token + "zip_view_STY_btn_text_color", btn_text_color          .rgba());
     if (btn_disabled_text_color .rgba() != QColor(120, 120, 120)     .rgba()) settings->setValue(Token + "zip_view_STY_btn_disabled_text_color", btn_disabled_text_color .rgba());
@@ -405,6 +422,19 @@ Zip_TreeView::Zip_TreeView(QWidget *parent, QLineEdit *m_lineEdit_ptr, QPushButt
     setHeaderHidden(false);
     setSelectionBehavior(QAbstractItemView::SelectRows);
 
+    // 自绘 QHeaderView: 完全接管表头绘制, 替代默认样式
+    this->setHeader(new My_Header_View(
+        Qt::Horizontal,
+        this,
+        &header_color,
+        &header_bg_color,
+        &first_color,
+        &second_color,
+        &select_color,
+        &hover_color,
+        &alternate_background_color,
+        &radius));
+
     this->setMouseTracking(true);
     this->viewport()->setMouseTracking(true);
 
@@ -425,6 +455,12 @@ Zip_TreeView::Zip_TreeView(QWidget *parent, QLineEdit *m_lineEdit_ptr, QPushButt
     update_stylesheet();
 
     setIconSize(QSize(24, 24));
+    QFont default_ctrl_font = this->font();
+    default_ctrl_font.setPixelSize(15);
+    m_lineEdit_font = default_ctrl_font;
+    m_btn_font = default_ctrl_font;
+    m_header_font = default_ctrl_font;
+    m_statusBar_font = default_ctrl_font;
     setIndentation(24);
 
     this->setAnimated(true);
@@ -440,14 +476,7 @@ Zip_TreeView::Zip_TreeView(QWidget *parent, QLineEdit *m_lineEdit_ptr, QPushButt
     this->m_statusBar->addPermanentWidget(this->statusLabel, 1);
     this->updateStatusBar();
 
-    QFont search_font = this->font();
-    search_font.setPixelSize(15);
-
-    lineEdit_ptr      ->setFont(search_font);
-    flat_search_button->setFont(search_font);
-    deeply_search_button->setFont(search_font);
-    this->header()->setFont(search_font);
-    this->statusLabel->setFont(search_font);
+    apply_fonts();
 
     setMenu();
 
@@ -597,6 +626,10 @@ void Zip_TreeView::update_stylesheet()
 
     set_tree_view_style();
     updateStatusBar_style();
+    if (header() != nullptr)
+    {
+        header()->update();
+    }
 }
 void Zip_TreeView::set_tree_view_style()
 {
@@ -810,7 +843,12 @@ void Zip_TreeView::setMenu()
 
     menu->addSeparator();
     menu->addAction(set_icon_size_action);
-    menu->addAction(set_font_action);
+    set_font_menu->addAction(set_view_font_action);
+    set_font_menu->addAction(set_lineEdit_font_action);
+    set_font_menu->addAction(set_btn_font_action);
+    set_font_menu->addAction(set_header_font_action);
+    set_font_menu->addAction(set_statusBar_font_action);
+    menu->addMenu(set_font_menu);
     menu->addAction(set_style_action);
 }
 void Zip_TreeView::setSort(int column, Qt::SortOrder order)
@@ -971,22 +1009,49 @@ void Zip_TreeView::contextMenuEvent(QContextMenuEvent *event)
             this->setIndentation(num);
         }, nullptr);
     }
-    else if (know_what == set_font_action)
+    else if (know_what == set_view_font_action)
     {
-        QFont font = this->font();
-
-        Double_Font_Dialog::showDialog(nullptr, font, [this](QFont new_font)
+        QFont f = this->font();
+        Double_Font_Dialog::showDialog(nullptr, f, [this](QFont new_font)
         {
             this->setFont(new_font);
-
-            QFont search_font = this->font();
-            search_font.setPixelSize(15);
-
-            lineEdit_ptr      ->setFont(search_font);
-            flat_search_button->setFont(search_font);
-            deeply_search_button->setFont(search_font);
-            this->header()->setFont(search_font);
-            this->statusLabel->setFont(search_font);
+            apply_fonts();
+        }, nullptr);
+    }
+    else if (know_what == set_lineEdit_font_action)
+    {
+        QFont f = m_lineEdit_font;
+        Double_Font_Dialog::showDialog(nullptr, f, [this](QFont new_font)
+        {
+            m_lineEdit_font = new_font;
+            apply_fonts();
+        }, nullptr);
+    }
+    else if (know_what == set_btn_font_action)
+    {
+        QFont f = m_btn_font;
+        Double_Font_Dialog::showDialog(nullptr, f, [this](QFont new_font)
+        {
+            m_btn_font = new_font;
+            apply_fonts();
+        }, nullptr);
+    }
+    else if (know_what == set_header_font_action)
+    {
+        QFont f = m_header_font;
+        Double_Font_Dialog::showDialog(nullptr, f, [this](QFont new_font)
+        {
+            m_header_font = new_font;
+            apply_fonts();
+        }, nullptr);
+    }
+    else if (know_what == set_statusBar_font_action)
+    {
+        QFont f = m_statusBar_font;
+        Double_Font_Dialog::showDialog(nullptr, f, [this](QFont new_font)
+        {
+            m_statusBar_font = new_font;
+            apply_fonts();
         }, nullptr);
     }
     else if (know_what == set_show_status_bar)
@@ -1004,6 +1069,7 @@ void Zip_TreeView::contextMenuEvent(QContextMenuEvent *event)
                                            , second_color
                                            , selected_text_color
                                            , header_color
+                                           , header_bg_color
                                            , btn_radius
                                            , btn_text_color
                                            , btn_disabled_text_color
@@ -1025,6 +1091,7 @@ void Zip_TreeView::contextMenuEvent(QContextMenuEvent *event)
                                            ,QColor m_second_color
                                            ,QColor m_selected_text_color
                                            ,QColor m_header_color
+                                           ,QColor m_header_bg_color
                                            ,int    m_btn_radius
                                            ,QColor m_btn_text_color
                                            ,QColor m_btn_disabled_text_color
@@ -1047,6 +1114,7 @@ void Zip_TreeView::contextMenuEvent(QContextMenuEvent *event)
             second_color                   = m_second_color             ;
             selected_text_color            = m_selected_text_color      ;
             header_color                   = m_header_color             ;
+            header_bg_color                = m_header_bg_color          ;
             btn_radius                     = m_btn_radius               ;
             btn_text_color                 = m_btn_text_color           ;
             btn_disabled_text_color        = m_btn_disabled_text_color  ;
@@ -1246,6 +1314,21 @@ void Zip_TreeView_Carrier::resizeEvent(QResizeEvent *)
     deeply_search_button->setGeometry(width() - 10 - btnWidth, 5, btnWidth, 40);
     int top = m_searchEdit ? m_searchEdit->y() + m_searchEdit->height() + 5 : 5;
     m_zip_treeview->setGeometry(5, top, width() - 10, height() - top - 5);
+
+    int lastCol = m_zip_treeview->header()->count() - 1;
+    if (lastCol > 0)
+    {
+        int usedWidth = 0;
+        for (int i = 0; i < lastCol; ++i)
+        {
+            usedWidth += m_zip_treeview->header()->sectionSize(i);
+        }
+        int remain = m_zip_treeview->viewport()->width() - usedWidth;
+        if (remain > 0)
+        {
+            m_zip_treeview->header()->resizeSection(lastCol, remain);
+        }
+    }
 }
 void Zip_TreeView::mousePressEvent(QMouseEvent *event)
 {

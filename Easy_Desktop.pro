@@ -124,6 +124,7 @@ SOURCES += \
     core/basic_widget.cpp \
     core/dialog/audio_wave_color_dialog.cpp \
     core/dialog/audio_wave_style_dialog.cpp \
+    core/dialog/basic_widget_appearance_dialog.cpp \
     core/dialog/desktop_control_dock_style_dialog.cpp \
     core/dialog/double_font_dialog.cpp \
     core/dialog/drop_files_geometry_dialog.cpp \
@@ -144,6 +145,7 @@ SOURCES += \
     core/dialog/textedit_style_dialog.cpp \
     core/dialog/theme_style_dialog.cpp \
     core/dialog/three_color_dialog.cpp \
+    core/dialog/three_color_widget_appearance_dialog.cpp \
     core/dialog/two_color_dialog.cpp \
     core/dialog/two_double_dialog.cpp \
     core/dialog/two_int_dialog.cpp \
@@ -191,6 +193,7 @@ SOURCES += \
     core/module/treeview/asynciconloader.cpp \
     core/module/treeview/basic_my_proxymodel.cpp \
     core/module/treeview/flatfilelistmodel.cpp \
+    core/module/treeview/my_header_view.cpp \
     core/module/treeview/my_icon_provider.cpp \
     core/module/treeview/my_table_view.cpp \
     core/module/treeview/my_tree_view.cpp \
@@ -259,6 +262,7 @@ SOURCES += \
     core/select/select_sender.cpp \
     core/select/select_carrier_registry.cpp \
     core/self_carrier.cpp \
+    core/storage_container.cpp \
     core/module/textedit/mark_rule_highlighter.cpp \
     core/dialog/region_editor.cpp \
     core/dialog/region_dialog.cpp \
@@ -276,6 +280,7 @@ HEADERS += \
     core/basic_widget.h \
     core/dialog/audio_wave_color_dialog.h \
     core/dialog/audio_wave_style_dialog.h \
+    core/dialog/basic_widget_appearance_dialog.h \
     core/dialog/desktop_control_dock_style_dialog.h \
     core/dialog/double_font_dialog.h \
     core/dialog/drop_files_geometry_dialog.h \
@@ -296,6 +301,7 @@ HEADERS += \
     core/dialog/textedit_style_dialog.h \
     core/dialog/theme_style_dialog.h \
     core/dialog/three_color_dialog.h \
+    core/dialog/three_color_widget_appearance_dialog.h \
     core/dialog/two_color_dialog.h \
     core/dialog/two_double_dialog.h \
     core/dialog/two_int_dialog.h \
@@ -351,6 +357,7 @@ HEADERS += \
     core/module/treeview/asynciconloader.h \
     core/module/treeview/basic_my_proxymodel.h \
     core/module/treeview/flatfilelistmodel.h \
+    core/module/treeview/my_header_view.h \
     core/module/treeview/my_icon_provider.h \
     core/module/treeview/my_table_view.h \
     core/module/treeview/my_tree_view.h \
@@ -441,6 +448,7 @@ HEADERS += \
     core/select/select_sender.h \
     core/select/select_carrier_registry.h \
     core/self_carrier.h \
+    core/storage_container.h \
     core/module/textedit/mark_rule_highlighter.h \
     core/dialog/region_editor.h \
     core/dialog/region_dialog.h \

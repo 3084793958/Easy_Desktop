@@ -3,11 +3,13 @@
 #include "basic_widget.h"
 #include <QTreeView>
 #include <QFileSystemModel>
+#include <QResizeEvent>
 #include "core/dialog/multilinetextinputdialog.h"
 #include "core/module/previewfile/preview_file_widget.h"
 #include "core/module/treeview/asyncfilesystemmodel.h"
 #include "core/module/treeview/basic_my_proxymodel.h"
 #include "core/module/treeview/view_wrapper.h"
+#include "core/module/treeview/my_header_view.h"
 
 #include "core/nostylecontrol/no_style_lineedit.h"
 
@@ -23,6 +25,9 @@ public:
     bool is_TreeView();
 
     void set_geometry_host(Carrier_Geometry_Host *host) override;
+public:
+    Preview_File_Widget *get_preview_file_widget() const { return preview_file_widget; }
+    bool is_preview_action_checked() const { return preview_file_action->isChecked(); }
 private:
     QMetaObject::Connection m_selectionChangedConn;
     QMetaObject::Connection m_currentChangedConn;
@@ -146,7 +151,12 @@ protected:
     QAction *sort_type_date_Z = new Trans_Action(tr("日期(反)"), "日期(反)", this->metaObject()->className(), this);
 
     QAction *set_icon_size_action = new Trans_Action(tr("设置图标大小"), "设置图标大小", this->metaObject()->className(), this);
-    QAction *set_font_action = new Trans_Action(tr("设置字体"), "设置字体", this->metaObject()->className(), this);
+    QMenu *set_font_menu = new Trans_Menu(tr("设置字体"), "设置字体", this->metaObject()->className(), this);
+    QAction *set_view_font_action = new Trans_Action(tr("视图字体"), "视图字体", this->metaObject()->className(), this);
+    QAction *set_lineEdit_font_action = new Trans_Action(tr("搜索框字体"), "搜索框字体", this->metaObject()->className(), this);
+    QAction *set_btn_font_action = new Trans_Action(tr("按钮字体"), "按钮字体", this->metaObject()->className(), this);
+    QAction *set_header_font_action = new Trans_Action(tr("表头字体"), "表头字体", this->metaObject()->className(), this);
+    QAction *set_statusBar_font_action = new Trans_Action(tr("状态栏字体"), "状态栏字体", this->metaObject()->className(), this);
 
     QAction *set_style_menu = new Trans_Action(tr("设置颜色与圆角"), "设置颜色与圆角", this->metaObject()->className(), this);
 
@@ -171,11 +181,14 @@ private:
     void dragEnterEvent(QDragEnterEvent *event) override;
     void dragLeaveEvent(QDragLeaveEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     void Pressed(bool from_key = false);
     void setSort(int column, Qt::SortOrder order);
 
     void setMenu();
     void setShortcut();
+    void apply_fonts();
+    void layout_widgets();
 
     struct HistoryItem
     {
@@ -195,7 +208,7 @@ public:
     void first_set_preview_pos();
 private:
     MultiLineTextInputDialog *m_dialog = new MultiLineTextInputDialog(nullptr);
-    Preview_File_Widget *preview_file_widget = nullptr;
+    QPointer<Preview_File_Widget> preview_file_widget;
 
     QStringList last_file_tree = {"null"};
 private:
@@ -203,6 +216,7 @@ private:
     QColor second_color            = QColor(60, 60, 60)      ;
     QColor selected_text_color     = QColor(255, 255, 255)   ;
     QColor header_color            = QColor(230, 230, 230)   ;
+    QColor header_bg_color         = QColor(60, 60, 60, 200) ;
     int    btn_radius              = 10                      ;
     QColor btn_text_color          = QColor(0, 0, 0)         ;
     QColor btn_disabled_text_color = QColor(120, 120, 120)   ;
@@ -214,6 +228,11 @@ private:
     QColor lineEdit_text_color     = QColor(40, 40, 40)      ;
 
     void update_stylesheet();
+
+    QFont m_lineEdit_font;
+    QFont m_btn_font;
+    QFont m_header_font;
+    QFont m_statusBar_font;
 
 private:
     bool use_treeView = true;

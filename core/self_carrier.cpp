@@ -1,4 +1,5 @@
 #include "self_carrier.h"
+#include "storage_container.h"
 #include "core/select/select_sender.h"
 #include "core/select/select_carrier_registry.h"
 #include "my_process_carrier.h"
@@ -49,6 +50,7 @@ Self_Carrier::Self_Carrier(QWidget *parent)
     control_Dock->Set_Desktop_Number(&carrier_page_number);
     control_Dock->Set_Dock_Pos(&control_dock_pos);
     control_Dock->show();
+    connect(control_Dock, &Page_Control_Dock::pageChanged, this, &Self_Carrier::desktop_Move_Update);
 
     QWidget *page = new QWidget(Carrier_Area);
     page->setMouseTracking(true);
@@ -79,6 +81,13 @@ Self_Carrier::Self_Carrier(QWidget *parent)
 }
 Self_Carrier::~Self_Carrier()
 {
+    // 先把自己从 self_carrier_list 移除, 再做后续可能失败的操作.
+    // 若后面 delete geometry_host / geometry_plugin_root 因某种原因崩了,
+    // 至少 self_carrier_list 里不会留下悬空指针, 避免后续 save() 时崩溃.
+    if (my_self_carrier_list)
+    {
+        my_self_carrier_list->removeOne(this);
+    }
     if (geometry_plugin_root != nullptr)
     {
         delete geometry_plugin_root;
@@ -90,10 +99,6 @@ Self_Carrier::~Self_Carrier()
         geometry_host = nullptr;
     }
     Carrier_Registry::instance()->Unregister(self_carrier_id);
-    if (my_self_carrier_list)
-    {
-        my_self_carrier_list->removeOne(this);
-    }
     if (move_Timer)
     {
         disconnect(move_Timer, &QTimer::timeout, this, nullptr);
@@ -385,6 +390,18 @@ void Self_Carrier::wheelEvent(QWheelEvent *event)
     control_Dock->Update_Widget();
     event->accept();
 }
+
+void Self_Carrier::setVisible(bool visible)
+{
+    if (m_owner_storage.isNull())
+    {
+        Basic_Widget::setVisible(visible);
+    }
+    else
+    {
+        Basic_Widget::setVisible(show_in_storage);
+    }
+}
 void Self_Carrier::Call_Timer_Move()
 {
     move_Timer->stop();
@@ -489,16 +506,69 @@ void Self_Carrier::delete_page(int index)
         {
             return;
         }
+        QWidget *fallback_parent = this->parentWidget();
+        if (fallback_parent == nullptr)
+        {
+            return;
+        }
         QList<QObject *> children = carrier_widget_list[index]->children();
         for (QObject *obj : children)
         {
             auto *widget = qobject_cast<Basic_Widget *>(obj);
             if (widget)
             {
-                widget->setParent(nullptr);
-                widget->in_carrier = false;
+                // 先记录全局坐标, 保证弹出前后 global_pos 不变
+                QPoint global_topleft = widget->mapToGlobal(QPoint(0, 0));
+
+                // 从旧几何宿主注销, 断开旧的 eventFilter / effect
+                if (geometry_host != nullptr)
+                {
+                    geometry_host->unregister_widget(widget);
+                }
+                widget->set_geometry_host(nullptr);
+
                 widget->current_carrier = -1;
-                widget->hide();
+                widget->in_carrier = false;
+                widget->setParent(fallback_parent);
+                QPoint local = fallback_parent->mapFromGlobal(global_topleft);
+                widget->move(local);
+
+                // attachment(如 Preview_File_Widget / Plugin_Widget) 跟随其他控件一起
+                // 弹出时保持可见; 非 attachment(用户拖入页的) 保持原代码的 hide 语义,
+                // 表示"清空该页"。
+                if (widget->is_attachment)
+                {
+                    widget->show();
+                }
+                else
+                {
+                    widget->hide();
+                }
+
+                // 重新绑定上下文, 并注册到新的几何宿主
+                QWidget *w = fallback_parent;
+                while (w)
+                {
+                    if (auto *c = dynamic_cast<Container *>(w))
+                    {
+                        if (c->container_id() >= 0)
+                        {
+                            widget->in_carrier = true;
+                            widget->current_carrier = c->container_id();
+                        }
+                        c->rebind_widget_context(widget);
+                        Carrier_Geometry_Host *new_host = c->container_geometry_host();
+                        if (new_host != nullptr)
+                        {
+                            widget->set_geometry_host(new_host);
+                            new_host->register_widget(widget, c->current_page());
+                        }
+                        break;
+                    }
+                    w = w->parentWidget();
+                }
+
+                remove_selected(widget);
             }
         }
         return;
@@ -511,8 +581,73 @@ void Self_Carrier::delete_page(int index)
         return;
     }
     QWidget *old_page = carrier_widget_list[index];
+
+    // 在删除页面前，先剥离该页上的附属控件，防止它们被随之销毁或变成顶层窗口
+    QWidget *fallback_parent = this->parentWidget();
+    if (fallback_parent != nullptr)
+    {
+        const QList<QObject *> children = old_page->children();
+        for (QObject *obj : children)
+        {
+            Basic_Widget *bw = qobject_cast<Basic_Widget *>(obj);
+            if (bw && bw->is_attachment)
+            {
+                // 若 attachment 的拥有者仍在 old_page, 说明拥有者会随
+                // old_page 一起销毁, attachment 应跟随拥有者一起消失,
+                // 不应单独 detach.
+                Basic_Widget *owner = bw->attachment_owner();
+                if (owner != nullptr && owner->parentWidget() == old_page)
+                {
+                    continue;
+                }
+                // 先记录全局坐标, 保证弹出前后 global_pos 不变
+                QPoint global_topleft = bw->mapToGlobal(QPoint(0, 0));
+
+                // 从旧几何宿主注销
+                if (geometry_host != nullptr)
+                {
+                    geometry_host->unregister_widget(bw);
+                }
+                bw->set_geometry_host(nullptr);
+
+                bw->current_carrier = -1;
+                bw->in_carrier = false;
+                bw->setParent(fallback_parent);
+                QPoint local = fallback_parent->mapFromGlobal(global_topleft);
+                bw->move(local);
+                bw->show();
+
+                // 重新绑定上下文, 并注册到新的几何宿主
+                QWidget *w = fallback_parent;
+                while (w)
+                {
+                    if (auto *c = dynamic_cast<Container *>(w))
+                    {
+                        if (c->container_id() >= 0)
+                        {
+                            bw->in_carrier = true;
+                            bw->current_carrier = c->container_id();
+                        }
+                        c->rebind_widget_context(bw);
+                        Carrier_Geometry_Host *new_host = c->container_geometry_host();
+                        if (new_host != nullptr)
+                        {
+                            bw->set_geometry_host(new_host);
+                            new_host->register_widget(bw, c->current_page());
+                        }
+                        break;
+                    }
+                    w = w->parentWidget();
+                }
+
+                remove_selected(bw);
+            }
+        }
+    }
+
     carrier_widget_list.removeAt(index);
     delete old_page;
+
     carrier_page_number = carrier_widget_list.size();
     if (carrier_now_page >= carrier_widget_list.count())
     {
@@ -579,7 +714,38 @@ bool Self_Carrier::take_in(Basic_Widget *widget, QPoint global_pos)
     {
         return false;
     }
+    // 防套娃: 不允许把自身拖入自身
+    if (widget == this)
+    {
+        return false;
+    }
+    // 防套娃: 不允许把所属收纳容器拖入自身
+    if (!m_owner_storage.isNull() && m_owner_storage.data() == widget)
+    {
+        return false;
+    }
+    // 防套娃: 不允许把包装了自身的收纳容器拖入自身
+    Storage_Container *sc = qobject_cast<Storage_Container *>(widget);
+    if (sc && sc->inner_carrier() == this)
+    {
+        return false;
+    }
+    // 防套娃: 如果 widget 是自己的某个祖先节点，也不能拖入
+    QWidget *p = widget->parentWidget();
+    while (p)
+    {
+        if (p == this)
+        {
+            return false;
+        }
+        p = p->parentWidget();
+    }
     if (widget->current_carrier == self_carrier_id)
+    {
+        return false;
+    }
+    Container *c = dynamic_cast<Container *>(widget);
+    if (c && c->owns_widget(this))
     {
         return false;
     }
@@ -783,10 +949,9 @@ void Self_Carrier::load(QSettings *settings)
         geometry_plugin_root->load(settings);
     }
 }
-void Self_Carrier::before_delete()
+void Self_Carrier::detach_attachments(QWidget *fallback_parent)
 {
-    QWidget *new_parent = this->parentWidget();
-    if (!new_parent)
+    if (fallback_parent == nullptr)
     {
         return;
     }
@@ -804,10 +969,18 @@ void Self_Carrier::before_delete()
             {
                 continue;
             }
+            // 若 attachment 的拥有者(如 File_Tree)仍在同一页, 说明拥有者会
+            // 随本页一起销毁, attachment 应跟随拥有者一起消失(由
+            // ~File_Tree 的 deleteLater 删除), 不应单独 detach 到别处.
+            Basic_Widget *owner = bw->attachment_owner();
+            if (owner != nullptr && owner->parentWidget() == page)
+            {
+                continue;
+            }
             QPoint global_topleft = bw->mapToGlobal(QPoint(0, 0));
 
             Container *new_container = nullptr;
-            QWidget *w = new_parent;
+            QWidget *w = fallback_parent;
             while (w)
             {
                 if (auto *c = dynamic_cast<Container *>(w))
@@ -829,8 +1002,13 @@ void Self_Carrier::before_delete()
                 bw->in_carrier = false;
             }
 
-            QPoint local = new_parent->mapFromGlobal(global_topleft);
-            bw->setParent(new_parent);
+            QPoint local = fallback_parent->mapFromGlobal(global_topleft);
+            // 先从旧几何宿主注销, 避免旧宿主留下悬挂的 eventFilter / transform / tracking
+            if (geometry_host != nullptr)
+            {
+                geometry_host->unregister_widget(bw);
+            }
+            bw->setParent(fallback_parent);
             bw->set_geometry_host(nullptr);   // 断开旧宿主（若之前已加）
             bw->move(local);
             bw->show();
@@ -855,6 +1033,27 @@ void Self_Carrier::before_delete()
             }
         }
     }
+}
+void Self_Carrier::before_delete()
+{
+    // 关闭语义区分:
+    //   auto_close == true  → Self_Carrier 真正被删除(deleteLater),
+    //                         内部 attachment(如 Preview_File_Widget /
+    //                         Plugin_Widget 的 carrier 等)必须弹到外层载体,
+    //                         否则会被一起销毁。
+    //   auto_close == false → Self_Carrier 属于 Storage_Container 的 inner_carrier,
+    //                         关闭只是 hide(), 重新 show() 会恢复可见。
+    //                         此时 attachment 应跟随 Self_Carrier 一起隐藏,
+    //                         不要弹出(否则会失去原有"归属", 表现为
+    //                         File_Tree 里第二次点击才出现、位置漂移)。
+    //
+    //   注意: Storage_Container 被真正销毁(不是隐藏)时, 由于它直接
+    //   delete m_inner_carrier 而不走本函数, 会显式调用 detach_attachments().
+    if (!auto_close)
+    {
+        return;
+    }
+    detach_attachments(this->parentWidget());
 }
 void Self_Carrier::set_external_menu(QMenu *menu)
 {

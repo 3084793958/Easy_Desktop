@@ -27,37 +27,44 @@ void Drop_Files_Geometry_Dialog::initUI()
     m_xLabel = new QLabel(tr("X坐标:"));
     m_xSpin = new QSpinBox;
     m_xSpin->setRange(-2147483647, 2147483647);
+    m_xSpin->setFixedSize(150, 40);
     leftLayout->addRow(m_xLabel, m_xSpin);
 
     m_yLabel = new QLabel(tr("Y坐标:"));
     m_ySpin = new QSpinBox;
     m_ySpin->setRange(-2147483647, 2147483647);
+    m_ySpin->setFixedSize(150, 40);
     leftLayout->addRow(m_yLabel, m_ySpin);
 
     m_widthLabel = new QLabel(tr("宽度:"));
     m_widthSpin = new QSpinBox;
     m_widthSpin->setRange(0, 2147483647);
+    m_widthSpin->setFixedSize(150, 40);
     leftLayout->addRow(m_widthLabel, m_widthSpin);
 
     m_heightLabel = new QLabel(tr("高度:"));
     m_heightSpin = new QSpinBox;
     m_heightSpin->setRange(0, 2147483647);
+    m_heightSpin->setFixedSize(150, 40);
     leftLayout->addRow(m_heightLabel, m_heightSpin);
 
     //右列,在showDialog中判断隐藏
     m_deltaXLabel = new QLabel(tr("横向间隔:"));
     m_deltaXSpin = new QSpinBox;
     m_deltaXSpin->setRange(-2147483647, 2147483647);
+    m_deltaXSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_deltaXLabel, m_deltaXSpin);
 
     m_deltaYLabel = new QLabel(tr("纵向间隔:"));
     m_deltaYSpin = new QSpinBox;
     m_deltaYSpin->setRange(-2147483647, 2147483647);
+    m_deltaYSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_deltaYLabel, m_deltaYSpin);
 
     m_xNumLabel = new QLabel(tr("列数:"));
     m_xNumSpin = new QSpinBox;
     m_xNumSpin->setRange(1, 2147483647);
+    m_xNumSpin->setFixedSize(150, 40);
     rightLayout->addRow(m_xNumLabel, m_xNumSpin);
 
     m_showCloseLabel = new QLabel(tr("显示关闭按钮:"));

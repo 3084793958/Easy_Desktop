@@ -27,20 +27,26 @@ void Region_Dialog::initUI()
     QFormLayout *formLayout = new QFormLayout;
 
     m_xNumSpin = new QSpinBox;
+    m_xNumSpin->setFixedSize(150, 40);
     m_xLabel = new QLabel;
     formLayout->addRow(m_xLabel, m_xNumSpin);
 
     m_yNumSpin = new QSpinBox;
+    m_yNumSpin->setFixedSize(150, 40);
     m_yLabel = new QLabel;
     formLayout->addRow(m_yLabel, m_yNumSpin);
 
     m_wNumSpin = new QSpinBox;
+    m_wNumSpin->setFixedSize(150, 40);
     m_wLabel = new QLabel;
     formLayout->addRow(m_wLabel, m_wNumSpin);
 
     m_hNumSpin = new QSpinBox;
+    m_hNumSpin->setFixedSize(150, 40);
     m_hLabel = new QLabel;
     formLayout->addRow(m_hLabel, m_hNumSpin);
+    
+    setMinimumWidth(320);
 
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
 
