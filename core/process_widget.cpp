@@ -700,8 +700,14 @@ void Process_Widget::auto_set_font_size()
 }
 void Process_Widget::save(QSettings *settings)
 {
+    if (in_carrier)
+    {
+        carrier_index = current_carrier;
+        if (carrier_index != 0) settings->setValue("carrier_index", carrier_index);
+    }
+
     Basic_Widget::save(settings);
-    if (carrier_index != 0) settings->setValue("carrier_index", carrier_index);
+
     if (process_string != QStringLiteral("")) settings->setValue("process_string", process_string);
     if (running_path != QStringLiteral("")) settings->setValue("running_path", running_path);
     if (theme_image != false) settings->setValue("theme_image", theme_image);

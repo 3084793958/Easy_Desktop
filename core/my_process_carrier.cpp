@@ -1335,7 +1335,7 @@ void My_Process_Carrier::save(QSettings *settings)
         {
             if (auto *pw = qobject_cast<Process_Widget *>(carrier_widget_list[i]->children()[j]))
             {
-                pw->carrier_index = save_index_number;
+                pw->current_carrier = save_index_number;
             }
         }
     }

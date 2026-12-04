@@ -2355,7 +2355,7 @@ void Desktop_Main::save(QString path, bool from_button)
     if (separator_color->rgba() != QColor(150, 150, 150, 125).rgba()) settings.setValue("separator_color", separator_color               ->rgba());
     if (*min_width != 160) settings.setValue("min_width", *min_width);
     if (*on_blurring_type != 0) settings.setValue("on_blurring_type", *on_blurring_type);
-    settings.setValue("text_font"                     , *text_font                             );
+    settings.setValue("text_font", *text_font);
     if (menu_outline_color->rgba() != QColor(120, 120, 120)      .rgba()) settings.setValue("menu_outline_color", menu_outline_color            ->rgba());
     if (*menu_outline_width != -1) settings.setValue("menu_outline_width", *menu_outline_width);
     if (*blur_radius != 4) settings.setValue("blur_radius", *blur_radius);
@@ -2398,6 +2398,13 @@ void Desktop_Main::save(QString path, bool from_button)
         my_process_carrier_list[i]->save(&settings);
         settings.endGroup();
     }
+    count = process_widget_list.count();
+    for (int i = 0; i < count; i++)
+    {
+        settings.beginGroup(QString("process_widget%1").arg(i));
+        process_widget_list[i]->save(&settings);
+        settings.endGroup();
+    }
     count = file_widget_list.count();
     for (int i = 0; i < count; i++)
     {
@@ -2438,13 +2445,6 @@ void Desktop_Main::save(QString path, bool from_button)
     {
         settings.beginGroup(QString("my_program_container%1").arg(i));
         my_program_container_list[i]->save(&settings);
-        settings.endGroup();
-    }
-    count = process_widget_list.count();
-    for (int i = 0; i < count; i++)
-    {
-        settings.beginGroup(QString("process_widget%1").arg(i));
-        process_widget_list[i]->save(&settings);
         settings.endGroup();
     }
 
@@ -2566,6 +2566,9 @@ void Desktop_Main::load()
 
     QSettings settings(target_path, QSettings::IniFormat);
     settings.setIniCodec("UTF-8");
+
+    process_widget_p = QPair<QList<Process_Widget *>, Process_Widget *>({}, nullptr);
+
     desktop_background->load(&settings);
     experimental_settings->load(&settings);
     setting_widget->Table_Update();
