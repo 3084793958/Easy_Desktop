@@ -248,3 +248,7 @@ void PluginsItemInterface::easy_desktop_version(const P_Version &Easy_Desktop_Ve
     (void) Easy_Desktop_Version;
     (void) AKA_name;
 }
+QWidget *PluginsItemInterface::External_Settings_Panel()
+{
+    return nullptr;
+}

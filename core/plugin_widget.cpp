@@ -1424,7 +1424,7 @@ void Plugin_Widget::remove_widget()
 {
     if (save_ptr)
     {
-        save_ptr->disconnect();
+        //save_ptr->disconnect();//不应该乱动别人的东西
         save_ptr->hide();
         save_ptr->setParent(nullptr);
         save_ptr = nullptr;

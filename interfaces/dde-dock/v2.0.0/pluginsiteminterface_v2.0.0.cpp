@@ -263,9 +263,12 @@ void PluginsItemInterface_V_2_0_0::init_V_0_0_3(const QStringList &loaderNames, 
     (void) seek_loader_sender;
     (void) recive_loader_sender;
 }
-
 void PluginsItemInterface_V_2_0_0::easy_desktop_version(const P_Version &Easy_Desktop_Version, const QString &AKA_name)
 {
     (void) Easy_Desktop_Version;
     (void) AKA_name;
+}
+QWidget *PluginsItemInterface_V_2_0_0::External_Settings_Panel()
+{
+    return nullptr;
 }

@@ -33,7 +33,7 @@ public:
     //格式:   "Ext_Plugin": ""
     //ADD
     const QString Ext_Name = "Easy_Desktop";
-    const QString Ext_Spec = "";
+    const QString Ext_Spec = "Top_Panel";
     //ADD
 
     //for Easy_Desktop
@@ -41,6 +41,12 @@ public:
 
     //最低版本号:0.0.1
     //for Easy_Desktop
+
+    //for Top_Panel
+    P_Version Top_Panel_Plugin_Version{0, 0, 1};
+
+    //最低版本号:0.0.1
+    //for Top_Panel
 
     /**
     * @brief Plugin size policy
@@ -343,6 +349,9 @@ public:
     ///
     virtual void easy_desktop_version(const P_Version &Easy_Desktop_Version, const QString &AKA_name);
     //V_0.0.3
+
+    // Top_Panel
+    virtual QWidget *External_Settings_Panel();
 
 protected:
     ///
